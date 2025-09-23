@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bouncing Ball Territory War — Proof of Concept</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #0f1220;
+      color: #e6e6e6;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+    }
+    .wrap {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+    }
+    canvas {
+      box-shadow: 0 10px 40px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(255,255,255,0.05);
+      background: #121528;
+      border-radius: 10px;
+    }
+    .hud {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      user-select: none;
+      text-align: center;
+    }
+    .row { display: flex; gap: 12px; align-items: center; justify-content: center; }
+    .pill { padding: 6px 10px; background: rgba(255,255,255,0.06); border-radius: 999px; font-size: 12px; letter-spacing: 0.02em; }
+    .score {
+      width: min(82vw, 800px);
+      height: 10px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 999px;
+      overflow: hidden;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05);
+      position: relative; /* allow absolute bars */
+    }
+    .score-bar { height: 100%; position: absolute; top: 0; bottom: 0; }
+    #score-red { left: 0; }
+    #score-blue { right: 0; }
+    .score-red { background: linear-gradient(90deg, #ff4d4d, #ff1a1a); }
+    .score-blue { background: linear-gradient(90deg, #4da6ff, #1a7bff); }
+    .footer {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      background: rgba(255,255,255,0.08);
+      border-radius: 6px;
+      padding: 4px 8px;
+      box-shadow: inset 0 -2px 0 rgba(0,0,0,0.2);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 12px;
+    }
+  </style>
+  <!-- No external libs; pure Canvas for a fully self-contained file. -->
+</head>
+<body>
+  <div class="wrap">
+    <canvas id="game" width="800" height="800"></canvas>
+    <div class="hud">
+      <div class="row">
+        <div class="pill">Bouncing Ball Territory War — POC</div>
+        <div class="pill">Grid: 20×20</div>
+        <div class="pill">Balls bounce + flip tiles on entry</div>
+      </div>
+      <div class="score" aria-hidden="true">
+        <div id="score-red" class="score-bar score-red" style="width: 50%"></div>
+        <div id="score-blue" class="score-bar score-blue" style="width: 50%"></div>
+      </div>
+      <div class="row" id="score-text">Red 50% — Blue 50%</div>
+    </div>
+    <div class="footer">
+      <span class="kbd">R</span> spawn Red ball
+      <span class="kbd">B</span> spawn Blue ball
+      <span class="kbd">1</span> small • <span class="kbd">2</span> medium • <span class="kbd">3</span> big
+    </div>
+  </div>
+
+  <script>
+    // Configuration
+    const GRID_COLS = 20;
+    const GRID_ROWS = 20;
+    const CANVAS_SIZE = 800; // square canvas
+    const CELL_SIZE = CANVAS_SIZE / GRID_COLS; // assumes square cells and rows == cols for simplicity
+
+    // Teams
+    const TEAM = { RED: 1, BLUE: -1, NEUTRAL: 0 };
+    const TEAM_COLOR = {
+      [TEAM.RED]: '#ff3d3d',
+      [TEAM.BLUE]: '#3d8bff',
+      [TEAM.NEUTRAL]: '#3b3f62'
+    };
+
+    // Ball presets (small/medium/big)
+    const BALL_TYPES = {
+      small: { radius: 6, speed: 1.2, bounces: 9, trail: 12, spread: 0 },
+      medium: { radius: 8, speed: 1.5, bounces: 14, trail: 16, spread: 0 },
+      big: { radius: 11, speed: 1.9, bounces: 20, trail: 18, spread: 1 } // spread=1 flips neighbors too
+    };
+    let currentBallType = 'small';
+
+    // Canvas setup
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    // Grid state: 2D array of TEAM values
+    const grid = Array.from({ length: GRID_ROWS }, (_, r) =>
+      Array.from({ length: GRID_COLS }, (_, c) => (c < GRID_COLS / 2 ? TEAM.RED : TEAM.BLUE))
+    );
+
+    // Flash overlay for tile-change highlights
+    const flash = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(0));
+
+    // Balls
+    const balls = [];
+
+    // Utilities
+    function randRange(min, max) { return Math.random() * (max - min) + min; }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function mixColor(hexA, hexB, t) {
+      const a = parseInt(hexA.slice(1), 16);
+      const b = parseInt(hexB.slice(1), 16);
+      const ar = (a >> 16) & 0xff, ag = (a >> 8) & 0xff, ab = a & 0xff;
+      const br = (b >> 16) & 0xff, bg = (b >> 8) & 0xff, bb = b & 0xff;
+      const r = Math.round(lerp(ar, br, t));
+      const g = Math.round(lerp(ag, bg, t));
+      const bl = Math.round(lerp(ab, bb, t));
+      return `rgb(${r},${g},${bl})`;
+    }
+    function hexToRgb(hex) {
+      const v = parseInt(hex.slice(1), 16);
+      return { r: (v >> 16) & 255, g: (v >> 8) & 255, b: v & 255 };
+    }
+
+    // Spawn a ball
+    function spawnBall(team, type = currentBallType) {
+      const preset = BALL_TYPES[type] || BALL_TYPES.medium;
+
+      // Choose a random cell currently controlled by the team
+      const cells = [];
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          if (grid[r][c] === team) cells.push({ r, c });
+        }
+      }
+      if (cells.length === 0) return; // No territory to spawn in
+      const pick = cells[Math.floor(Math.random() * cells.length)];
+
+      // Pick a position within that cell with a margin for the ball radius
+      const minX = pick.c * CELL_SIZE + preset.radius + 1;
+      const maxX = (pick.c + 1) * CELL_SIZE - preset.radius - 1;
+      const minY = pick.r * CELL_SIZE + preset.radius + 1;
+      const maxY = (pick.r + 1) * CELL_SIZE - preset.radius - 1;
+      const x = clamp(randRange(minX, maxX), minX, maxX);
+      const y = clamp(randRange(minY, maxY), minY, maxY);
+
+      // Random direction unit vector
+      const angle = randRange(0, Math.PI * 2);
+      const dx = Math.cos(angle) * preset.speed;
+      const dy = Math.sin(angle) * preset.speed;
+
+      balls.push({
+        team,
+        x, y,
+        dx, dy,
+        r: preset.radius,
+        bouncesLeft: preset.bounces,
+        bouncesMax: preset.bounces,
+        trail: [],
+        trailMax: preset.trail,
+        spread: preset.spread,
+        cellC: Math.floor(x / CELL_SIZE),
+        cellR: Math.floor(y / CELL_SIZE)
+      });
+    }
+
+    // Input: R/B spawn, 1/2/3 choose size
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'r' || e.key === 'R') {
+        spawnBall(TEAM.RED);
+      } else if (e.key === 'b' || e.key === 'B') {
+        spawnBall(TEAM.BLUE);
+      } else if (e.key === '1') {
+        currentBallType = 'small';
+      } else if (e.key === '2') {
+        currentBallType = 'medium';
+      } else if (e.key === '3') {
+        currentBallType = 'big';
+      }
+    });
+
+    // Initial seed balls (optional little chaos)
+    for (let i = 0; i < 2; i++) spawnBall(TEAM.RED, 'small');
+    for (let i = 0; i < 2; i++) spawnBall(TEAM.BLUE, 'small');
+
+    // Simulation step
+    function update() {
+      // Fade flashes
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          if (flash[r][c] > 0) flash[r][c] = Math.max(0, flash[r][c] - 0.04);
+        }
+      }
+
+      // Update balls
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        if (b.bouncesLeft <= 0) { balls.splice(i, 1); continue; }
+
+        // Trail
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > b.trailMax) b.trail.shift();
+
+        // To avoid tunneling, move in small steps
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(b.dx), Math.abs(b.dy)) / 2));
+        const stepX = b.dx / steps;
+        const stepY = b.dy / steps;
+        let bouncedThisFrame = false; // used only for lifetime/logic (no speed change)
+
+        for (let s = 0; s < steps; s++) {
+          if (b.bouncesLeft <= 0) break;
+
+          let nx = b.x + stepX;
+          let ny = b.y + stepY;
+
+          // Border collision
+          if (nx - b.r < 0) { nx = b.r; b.dx = Math.abs(b.dx); b.bouncesLeft--; bouncedThisFrame = true; }
+          else if (nx + b.r > CANVAS_SIZE) { nx = CANVAS_SIZE - b.r; b.dx = -Math.abs(b.dx); b.bouncesLeft--; bouncedThisFrame = true; }
+          if (ny - b.r < 0) { ny = b.r; b.dy = Math.abs(b.dy); b.bouncesLeft--; bouncedThisFrame = true; }
+          else if (ny + b.r > CANVAS_SIZE) { ny = CANVAS_SIZE - b.r; b.dy = -Math.abs(b.dy); b.bouncesLeft--; bouncedThisFrame = true; }
+
+          const prevC = b.cellC;
+          const prevR = b.cellR;
+          const newC = clamp(Math.floor(nx / CELL_SIZE), 0, GRID_COLS - 1);
+          const newR = clamp(Math.floor(ny / CELL_SIZE), 0, GRID_ROWS - 1);
+
+          // When crossing into a new cell, only bounce if it's an opposite color cell
+          if (newC !== prevC || newR !== prevR) {
+            const cellTeam = grid[newR][newC];
+            if (cellTeam !== b.team) {
+              // Flip the cell (and possibly neighbors), then reflect as a bounce
+              flipCell(newR, newC, b.team, b.spread);
+
+              // Reflect based on which axis changed
+              if (newC !== prevC && newR !== prevR) {
+                // Diagonal crossing: reflect dominant axis
+                if (Math.abs(b.dx) > Math.abs(b.dy)) {
+                  b.dx = -b.dx; nx = b.x; // step back on x
+                } else {
+                  b.dy = -b.dy; ny = b.y; // step back on y
+                }
+              } else if (newC !== prevC) {
+                b.dx = -b.dx; nx = b.x;
+              } else if (newR !== prevR) {
+                b.dy = -b.dy; ny = b.y;
+              }
+
+              b.bouncesLeft--;
+              bouncedThisFrame = true;
+            }
+          }
+
+          b.x = nx; b.y = ny;
+          b.cellC = clamp(Math.floor(b.x / CELL_SIZE), 0, GRID_COLS - 1);
+          b.cellR = clamp(Math.floor(b.y / CELL_SIZE), 0, GRID_ROWS - 1);
+
+          if (b.bouncesLeft <= 0) break;
+        }
+
+        // Keep velocity magnitude constant; no speed changes after bounce
+      }
+    }
+
+    function flipCell(r, c, team, spread) {
+      const r0 = clamp(r, 0, GRID_ROWS - 1);
+      const c0 = clamp(c, 0, GRID_COLS - 1);
+      grid[r0][c0] = team;
+      flash[r0][c0] = 1.0;
+
+      // Big balls flip neighbors in a (2*spread+1) square
+      if (spread > 0) {
+        for (let dr = -spread; dr <= spread; dr++) {
+          for (let dc = -spread; dc <= spread; dc++) {
+            const rr = clamp(r + dr, 0, GRID_ROWS - 1);
+            const cc = clamp(c + dc, 0, GRID_COLS - 1);
+            grid[rr][cc] = team;
+            flash[rr][cc] = 1.0;
+          }
+        }
+      }
+    }
+
+    // Rendering
+    function drawGrid() {
+      // Fill background (grid behind lines)
+      ctx.fillStyle = '#121528';
+      ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          const base = TEAM_COLOR[grid[r][c]];
+          const f = flash[r][c];
+          const color = f > 0 ? mixColor(base, '#ffffff', 0.6 * f) : base;
+          ctx.fillStyle = color;
+          ctx.fillRect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+        }
+      }
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let c = 1; c < GRID_COLS; c++) {
+        const x = Math.floor(c * CELL_SIZE) + 0.5;
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, CANVAS_SIZE);
+      }
+      for (let r = 1; r < GRID_ROWS; r++) {
+        const y = Math.floor(r * CELL_SIZE) + 0.5;
+        ctx.moveTo(0, y);
+        ctx.lineTo(CANVAS_SIZE, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawBalls() {
+      const now = performance.now() / 1000;
+      for (const b of balls) {
+        const { r, g, b: bb } = hexToRgb(TEAM_COLOR[b.team]);
+        const lifeFrac = b.bouncesMax ? Math.max(0, b.bouncesLeft / b.bouncesMax) : 1;
+        const warn = lifeFrac < 0.25;
+        const critical = lifeFrac < 0.1;
+        const blink = warn ? (0.6 + 0.4 * Math.sin(now * (critical ? 16 : 10))) : 1.0;
+        const rdraw = warn ? (b.r * (0.94 + 0.06 * Math.sin(now * 14))) : b.r;
+
+        // Trail (simple circles with fading alpha)
+        for (let i = 0; i < b.trail.length; i++) {
+          const p = b.trail[i];
+          const t = i / b.trail.length; // 0..1
+          ctx.globalAlpha = t * 0.35 * (warn ? (0.9 + 0.1 * blink) : 1);
+          ctx.fillStyle = `rgba(${r},${g},${bb},1)`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(2, rdraw * 0.6 * t), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1.0;
+        }
+
+        // Ball glow (additive)
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        // Subtle pulse to glow radius
+        const pulse = 1 + 0.08 * Math.sin(now * 6 + (b.x + b.y) * 0.02);
+        const outer = rdraw * 2.8 * pulse;
+        const inner = rdraw * 1.6 * pulse;
+
+        // Outer glow
+        let grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, outer);
+        grad.addColorStop(0, `rgba(${r},${g},${bb},${0.28 * (warn ? 1.2 * blink : 1)})`);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, outer, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Inner glow
+        grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, inner);
+        grad.addColorStop(0, `rgba(${r},${g},${bb},${0.35 * (warn ? 1.2 * blink : 1)})`);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, inner, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Core with highlight
+        const lightX = b.x - rdraw * 0.3;
+        const lightY = b.y - rdraw * 0.3;
+        const g2 = ctx.createRadialGradient(lightX, lightY, rdraw * 0.1, b.x, b.y, rdraw);
+        g2.addColorStop(0, 'rgba(255,255,255,0.9)');
+        g2.addColorStop(0.25, `rgba(255,255,255,0.55)`);
+        g2.addColorStop(0.6, `rgba(${r},${g},${bb},0.95)`);
+        g2.addColorStop(1, `rgba(${r},${g},${bb},1)`);
+        ctx.fillStyle = g2;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, rdraw, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp rim (team-specific): Red = black rim, Blue = white rim
+        ctx.strokeStyle = (b.team === TEAM.RED) ? 'rgba(0,0,0,0.95)' : 'rgba(255,255,255,0.95)';
+        ctx.lineWidth = 1.6 + (warn ? (1 - lifeFrac) * 0.6 * blink : 0);
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, rdraw - 0.3, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Warning ring around the ball as it nears expiry
+        if (warn) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.lineWidth = 2 + (1 - lifeFrac) * 2;
+          ctx.setLineDash([6, 6]);
+          ctx.lineDashOffset = (now * 120) % 12;
+          const ringR = rdraw * 1.6 + 6 * (1 - lifeFrac);
+          const ringColor = critical ? `rgba(255,255,255,${0.9 * blink})` : `rgba(255,220,80,${0.85 * blink})`;
+          ctx.strokeStyle = ringColor;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // Score
+    function computeScore() {
+      let red = 0, blue = 0;
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          if (grid[r][c] === TEAM.RED) red++;
+          else if (grid[r][c] === TEAM.BLUE) blue++;
+        }
+      }
+      const totalControlled = red + blue;
+      const redFrac = totalControlled > 0 ? red / totalControlled : 0.5;
+      const blueFrac = 1 - redFrac;
+      const redPct = Math.round(redFrac * 100);
+      const bluePct = 100 - redPct; // ensure strictly complementary
+      return { red, blue, redFrac, blueFrac, redPct, bluePct };
+    }
+
+    function updateHUD() {
+      const { redPct, bluePct, redFrac, blueFrac } = computeScore();
+      const redBar = document.getElementById('score-red');
+      const blueBar = document.getElementById('score-blue');
+      // Use fractions for exact fill, but keep text as integers
+      redBar.style.width = `${(redFrac * 100).toFixed(2)}%`;
+      blueBar.style.width = `${(blueFrac * 100).toFixed(2)}%`;
+      document.getElementById('score-text').textContent = `Red ${redPct}% — Blue ${bluePct}%  |  Type: ${currentBallType}`;
+    }
+
+    // Main loop
+    function frame() {
+      update();
+      drawGrid();
+      drawBalls();
+      updateHUD();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
