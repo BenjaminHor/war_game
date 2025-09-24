@@ -131,10 +131,11 @@
 
   <script>
     // Configuration
+    const CELL_SIZE = 40; // pixels per grid cell; canvas grows as rows/cols increase
     let GRID_COLS = 20;
     let GRID_ROWS = 20;
-    const CANVAS_SIZE = 800; // square canvas
-    let CELL_SIZE = CANVAS_SIZE / GRID_COLS; // derived; update on resize
+    let CANVAS_WIDTH = GRID_COLS * CELL_SIZE;
+    let CANVAS_HEIGHT = GRID_ROWS * CELL_SIZE;
 
     // Teams
     const TEAM = { RED: 1, BLUE: -1, NEUTRAL: 0 };
@@ -146,9 +147,9 @@
 
     // Ball presets (small/medium/big)
     const BALL_TYPES = {
-      small: { radius: 6, speed: 1.2, bounces: 9, trail: 12, spread: 0 },
-      medium: { radius: 8, speed: 1.5, bounces: 14, trail: 16, spread: 0 },
-      big: { radius: 11, speed: 1.9, bounces: 20, trail: 18, spread: 1 } // spread=1 flips neighbors too
+      small: { radius: 6, speed: 1.2, bounces: 9, trail: 12, flipSize: 1 },
+      medium: { radius: 8, speed: 1.5, bounces: 14, trail: 16, flipSize: 2 },
+      big: { radius: 11, speed: 1.9, bounces: 20, trail: 18, flipSize: 3 } // 3x3 footprint (9 tiles)
     };
     let currentBallType = 'small';
 
@@ -219,7 +220,7 @@
         bouncesMax: preset.bounces,
         trail: [],
         trailMax: preset.trail,
-        spread: preset.spread,
+        flipSize: preset.flipSize || 1,
         cellC: Math.floor(x / CELL_SIZE),
         cellR: Math.floor(y / CELL_SIZE)
       });
@@ -228,7 +229,10 @@
     function initGrid(rows, cols) {
       GRID_ROWS = Math.max(5, Math.min(100, Math.floor(rows)) || 20);
       GRID_COLS = Math.max(5, Math.min(100, Math.floor(cols)) || 20);
-      CELL_SIZE = CANVAS_SIZE / GRID_COLS;
+      CANVAS_WIDTH = GRID_COLS * CELL_SIZE;
+      CANVAS_HEIGHT = GRID_ROWS * CELL_SIZE;
+      canvas.width = CANVAS_WIDTH;
+      canvas.height = CANVAS_HEIGHT;
       grid = Array.from({ length: GRID_ROWS }, (_, r) =>
         Array.from({ length: GRID_COLS }, (_, c) => (c < GRID_COLS / 2 ? TEAM.RED : TEAM.BLUE))
       );
@@ -293,6 +297,8 @@
       const r = parseInt(inputRows.value, 10);
       const c = parseInt(inputCols.value, 10);
       initGrid(r, c);
+      setBanner('');
+      updatePauseButton();
       closeSettings();
     }
     btnPause.addEventListener('click', () => { if (!winner) { paused = !paused; updatePauseButton(); setBanner(paused ? 'Paused' : ''); }});
@@ -334,9 +340,9 @@
 
           // Border collision
           if (nx - b.r < 0) { nx = b.r; b.dx = Math.abs(b.dx); b.bouncesLeft--; bouncedThisFrame = true; }
-          else if (nx + b.r > CANVAS_SIZE) { nx = CANVAS_SIZE - b.r; b.dx = -Math.abs(b.dx); b.bouncesLeft--; bouncedThisFrame = true; }
+          else if (nx + b.r > CANVAS_WIDTH) { nx = CANVAS_WIDTH - b.r; b.dx = -Math.abs(b.dx); b.bouncesLeft--; bouncedThisFrame = true; }
           if (ny - b.r < 0) { ny = b.r; b.dy = Math.abs(b.dy); b.bouncesLeft--; bouncedThisFrame = true; }
-          else if (ny + b.r > CANVAS_SIZE) { ny = CANVAS_SIZE - b.r; b.dy = -Math.abs(b.dy); b.bouncesLeft--; bouncedThisFrame = true; }
+          else if (ny + b.r > CANVAS_HEIGHT) { ny = CANVAS_HEIGHT - b.r; b.dy = -Math.abs(b.dy); b.bouncesLeft--; bouncedThisFrame = true; }
 
           const prevC = b.cellC;
           const prevR = b.cellR;
@@ -348,7 +354,7 @@
             const cellTeam = grid[newR][newC];
             if (cellTeam !== b.team) {
               // Flip the cell (and possibly neighbors), then reflect as a bounce
-              flipCell(newR, newC, b.team, b.spread);
+              flipCell(newR, newC, b.team, b.flipSize);
 
               // Reflect based on which axis changed
               if (newC !== prevC && newR !== prevR) {
@@ -380,21 +386,18 @@
       }
     }
 
-    function flipCell(r, c, team, spread) {
-      const r0 = clamp(r, 0, GRID_ROWS - 1);
-      const c0 = clamp(c, 0, GRID_COLS - 1);
-      grid[r0][c0] = team;
-      flash[r0][c0] = 1.0;
+    function flipCell(r, c, team, size = 1) {
+      const span = Math.max(1, size | 0);
+      const half = Math.floor(span / 2);
+      const startRow = r - half;
+      const startCol = c - half;
 
-      // Big balls flip neighbors in a (2*spread+1) square
-      if (spread > 0) {
-        for (let dr = -spread; dr <= spread; dr++) {
-          for (let dc = -spread; dc <= spread; dc++) {
-            const rr = clamp(r + dr, 0, GRID_ROWS - 1);
-            const cc = clamp(c + dc, 0, GRID_COLS - 1);
-            grid[rr][cc] = team;
-            flash[rr][cc] = 1.0;
-          }
+      for (let dr = 0; dr < span; dr++) {
+        for (let dc = 0; dc < span; dc++) {
+          const rr = clamp(startRow + dr, 0, GRID_ROWS - 1);
+          const cc = clamp(startCol + dc, 0, GRID_COLS - 1);
+          grid[rr][cc] = team;
+          flash[rr][cc] = 1.0;
         }
       }
     }
@@ -403,7 +406,7 @@
     function drawGrid() {
       // Fill background (grid behind lines)
       ctx.fillStyle = '#121528';
-      ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
       for (let r = 0; r < GRID_ROWS; r++) {
         for (let c = 0; c < GRID_COLS; c++) {
@@ -422,12 +425,12 @@
       for (let c = 1; c < GRID_COLS; c++) {
         const x = Math.floor(c * CELL_SIZE) + 0.5;
         ctx.moveTo(x, 0);
-        ctx.lineTo(x, CANVAS_SIZE);
+        ctx.lineTo(x, CANVAS_HEIGHT);
       }
       for (let r = 1; r < GRID_ROWS; r++) {
         const y = Math.floor(r * CELL_SIZE) + 0.5;
         ctx.moveTo(0, y);
-        ctx.lineTo(CANVAS_SIZE, y);
+        ctx.lineTo(CANVAS_WIDTH, y);
       }
       ctx.stroke();
     }
