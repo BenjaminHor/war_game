@@ -165,6 +165,10 @@
     let paused = false;
     let winner = null; // TEAM.RED or TEAM.BLUE when someone wins
 
+    // External bridge configuration (TikTok gift relay)
+    const BRIDGE_ENDPOINT = 'http://127.0.0.1:9000/next';
+    let bridgeOnline = false;
+
     // Utilities
     function randRange(min, max) { return Math.random() * (max - min) + min; }
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -306,6 +310,43 @@
     btnSettings.addEventListener('click', () => openSettings());
     modalApply.addEventListener('click', applySettings);
     modalCancel.addEventListener('click', closeSettings);
+
+    async function pollBridge() {
+      try {
+        const res = await fetch(`${BRIDGE_ENDPOINT}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`Bridge HTTP ${res.status}`);
+        const payload = await res.json();
+        if (payload && payload.type !== 'heartbeat') {
+          console.log('[bridge]', payload);
+        }
+        handleBridgeMessage(payload);
+        bridgeOnline = true;
+      } catch (err) {
+        if (bridgeOnline) console.warn('Lost bridge connection:', err);
+        bridgeOnline = false;
+      } finally {
+        setTimeout(pollBridge, bridgeOnline ? 120 : 800);
+      }
+    }
+
+    function handleBridgeMessage(msg) {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'heartbeat') return;
+
+      if (msg.type === 'spawn') {
+        const teamKey = (msg.team || '').toLowerCase() === 'blue' ? TEAM.BLUE : TEAM.RED;
+        const ballType = BALL_TYPES[msg.ballType] ? msg.ballType : 'small';
+        const count = Math.max(1, (msg.count | 0) || 1);
+        for (let i = 0; i < count; i++) {
+          spawnBall(teamKey, ballType);
+        }
+        if (msg.user && msg.gift && msg.gift.name) {
+          const shout = `${msg.user} sent ${msg.gift.name}!`;
+          setBanner(shout);
+          setTimeout(() => { if (!winner && !paused) setBanner(''); }, 1500);
+        }
+      }
+    }
 
     // Simulation step
     function update() {
@@ -590,6 +631,7 @@
     // Initialize and start
     initGrid(GRID_ROWS, GRID_COLS);
     updatePauseButton();
+    pollBridge();
     requestAnimationFrame(frame);
   </script>
 </body>

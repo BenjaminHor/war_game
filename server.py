@@ -1,0 +1,211 @@
+import json
+import os
+import queue
+import threading
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Dict, Optional
+
+from TikTokLive.client.client import TikTokLiveClient
+from TikTokLive.client.logger import LogLevel
+from TikTokLive.events import ConnectEvent, GiftEvent
+
+# --- Gift wiring configuration -------------------------------------------------
+
+# Map TikTok gift identifiers or lowercase names to in-game payloads.
+# Use gift IDs when possible (stable across locales) and fall back to names for
+# quick prototypes. Fill these out with the gifts you expect during the stream.
+GIFT_MAPPING: Dict[str, Dict[str, Any]] = {
+    # Examples — replace with your actual mapping:
+    "5655": {"team": "red", "ballType": "small"},  # Rose (ID)
+    "rose": {"team": "red", "ballType": "small"},   # Rose (name)
+    # "5678": {"team": "blue", "ballType": "medium"},
+    # "fireworks": {"team": "red", "ballType": "big"},
+}
+
+# Queue used to hand off events from TikTokLive callbacks to the HTTP bridge.
+EVENT_QUEUE: "queue.Queue[str]" = queue.Queue()
+
+# --- Lightweight long-poll bridge for the browser ------------------------------
+
+
+class EventRequestHandler(BaseHTTPRequestHandler):
+    """Expose /next for the front-end to long-poll gift events."""
+
+    server_version = "GiftBridge/1.0"
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: D401
+        """Silence default logging so the console stays readable."""
+
+    def _set_common_headers(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-store")
+
+    def do_OPTIONS(self) -> None:  # noqa: N802 (method name required by BaseHTTPRequestHandler)
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self._set_common_headers()
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "*")
+        self.end_headers()
+
+    def do_GET(self) -> None:  # noqa: N802
+        if self.path.split("?", 1)[0] != "/next":
+            self.send_error(HTTPStatus.NOT_FOUND, "Unknown endpoint")
+            return
+
+        try:
+            payload = EVENT_QUEUE.get(timeout=25)
+        except queue.Empty:
+            payload = json.dumps({"type": "heartbeat"})
+
+        body = payload.encode("utf-8")
+        self.send_response(HTTPStatus.OK)
+        self._set_common_headers()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except BrokenPipeError:
+            # Client went away before we finished sending the payload; ignore.
+            pass
+
+    def do_POST(self) -> None:  # noqa: N802
+        path = self.path.split("?", 1)[0]
+        if path != "/simulate":
+            self.send_error(HTTPStatus.NOT_FOUND, "Unknown endpoint")
+            return
+
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length)
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except json.JSONDecodeError:
+            self.send_error(HTTPStatus.BAD_REQUEST, "Invalid JSON body")
+            return
+
+        EVENT_QUEUE.put_nowait(json.dumps(data))
+        body = json.dumps({"status": "queued"}).encode("utf-8")
+        self.send_response(HTTPStatus.OK)
+        self._set_common_headers()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def start_bridge_server(host: str = "127.0.0.1", port: int = 9000) -> None:
+    """Run the HTTP bridge in a daemon thread so TikTokLive can keep control."""
+
+    def _serve() -> None:
+        httpd = ThreadingHTTPServer((host, port), EventRequestHandler)
+        httpd.serve_forever(poll_interval=0.5)
+
+    thread = threading.Thread(target=_serve, name="gift-bridge", daemon=True)
+    thread.start()
+
+
+# --- TikTokLive hooks ----------------------------------------------------------
+
+
+client: TikTokLiveClient = TikTokLiveClient(
+    unique_id="@calebhammercomposer"
+)
+
+
+def _resolve_gift(event: GiftEvent) -> Optional[Dict[str, Any]]:
+    """Return the configured mapping for this gift, if any."""
+
+    gift_id_key = str(getattr(event.gift, "gift_id", ""))
+    name_raw = event.gift.name or ""
+    name_key = name_raw.lower()
+
+    mapping = (
+        GIFT_MAPPING.get(gift_id_key)
+        or GIFT_MAPPING.get(name_key)
+        or GIFT_MAPPING.get(name_raw)
+    )
+
+    if mapping:
+        return mapping
+
+    # Last chance: allow prefix matches for convenience (e.g. "rose" -> "rose bouquet")
+    for key, value in GIFT_MAPPING.items():
+        if not key:
+            continue
+        source = str(key).lower()
+        if source == gift_id_key or source == name_key or name_key.startswith(source):
+            return value
+
+    return None
+
+
+@client.on(ConnectEvent)
+async def on_connect(event: ConnectEvent) -> None:
+    client.logger.info(f"Connected to @{event.unique_id}!")
+
+
+@client.on(GiftEvent)
+async def on_gift(event: GiftEvent) -> None:
+    client.logger.info(
+        "Gift received: id=%s name=%s streakable=%s streaking=%s repeat=%s user=%s",
+        getattr(event.gift, "gift_id", "?"),
+        event.gift.name,
+        event.gift.streakable,
+        event.streaking,
+        event.repeat_count,
+        event.user.unique_id,
+    )
+    mapping = _resolve_gift(event)
+    if not mapping:
+        client.logger.debug(
+            "Gift %s (%s) has no mapping; skipping",
+            getattr(event.gift, "gift_id", "?"),
+            event.gift.name,
+        )
+        return
+
+    if event.gift.streakable and event.streaking:
+        # Wait for the streak to finish so we only trigger once per bundle.
+        return
+
+    count = max(1, event.repeat_count)
+    payload = {
+        "type": "spawn",
+        "team": mapping.get("team", "red"),
+        "ballType": mapping.get("ballType", "small"),
+        "count": count,
+        "user": event.user.unique_id,
+        "gift": {
+            "id": getattr(event.gift, "gift_id", None),
+            "name": event.gift.name,
+            "diamondValue": event.gift.diamond_count,
+        },
+    }
+
+    EVENT_QUEUE.put_nowait(json.dumps(payload))
+    client.logger.info(
+        "Queued spawn: %sx %s for %s (team=%s)",
+        count,
+        event.gift.name,
+        event.user.unique_id,
+        payload["team"],
+    )
+
+
+if __name__ == "__main__":
+    # Enable debug info
+    client.logger.setLevel(LogLevel.INFO.value)
+
+    # Serve bridge for the browser before connecting to TikTok.
+    bridge_host = os.getenv("BRIDGE_HOST", "127.0.0.1")
+    bridge_port = int(os.getenv("BRIDGE_PORT", "9000"))
+    start_bridge_server(bridge_host, bridge_port)
+    client.logger.info(
+        "Gift bridge running on http://%s:%s/next",
+        bridge_host,
+        bridge_port,
+    )
+
+    # Connect
+    client.run()
