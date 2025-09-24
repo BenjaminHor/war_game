@@ -4,7 +4,7 @@ import queue
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from TikTokLive.client.client import TikTokLiveClient
 from TikTokLive.client.logger import LogLevel
@@ -17,14 +17,15 @@ from TikTokLive.events import ConnectEvent, GiftEvent
 # quick prototypes. Fill these out with the gifts you expect during the stream.
 GIFT_MAPPING: Dict[str, Dict[str, Any]] = {
     # Examples — replace with your actual mapping:
-    "5655": {"team": "red", "ballType": "small"},  # Rose (ID)
     "rose": {"team": "red", "ballType": "small"},   # Rose (name)
-    # "5678": {"team": "blue", "ballType": "medium"},
-    # "fireworks": {"team": "red", "ballType": "big"},
 }
 
 # Queue used to hand off events from TikTokLive callbacks to the HTTP bridge.
 EVENT_QUEUE: "queue.Queue[str]" = queue.Queue()
+
+# Track gift streaks per (user, gift) so streakable gifts can spawn instantly
+# without double-counting when TikTok emits the final "streak finished" packet.
+STREAK_COUNTS: Dict[Tuple[str, str], int] = {}
 
 # --- Lightweight long-poll bridge for the browser ------------------------------
 
@@ -140,6 +141,12 @@ def _resolve_gift(event: GiftEvent) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _streak_key(event: GiftEvent) -> Tuple[str, str]:
+    user_key = event.user.unique_id or getattr(event.user, "user_id", "")
+    gift_key = str(getattr(event.gift, "gift_id", "")) or (event.gift.name or "").lower()
+    return user_key, gift_key
+
+
 @client.on(ConnectEvent)
 async def on_connect(event: ConnectEvent) -> None:
     client.logger.info(f"Connected to @{event.unique_id}!")
@@ -165,16 +172,33 @@ async def on_gift(event: GiftEvent) -> None:
         )
         return
 
-    if event.gift.streakable and event.streaking:
-        # Wait for the streak to finish so we only trigger once per bundle.
+    raw_count = max(1, event.repeat_count)
+
+    spawn_count = raw_count
+    key = None
+    prev = 0
+    if event.gift.streakable:
+        key = _streak_key(event)
+        prev = STREAK_COUNTS.get(key, 0)
+        spawn_count = max(0, raw_count - prev)
+        STREAK_COUNTS[key] = raw_count
+        if not event.streaking:
+            STREAK_COUNTS.pop(key, None)
+
+    if spawn_count <= 0:
+        client.logger.debug(
+            "Skipping duplicate streak packet (raw=%s prev=%s)",
+            raw_count,
+            prev,
+        )
         return
 
-    count = max(1, event.repeat_count)
     payload = {
         "type": "spawn",
         "team": mapping.get("team", "red"),
         "ballType": mapping.get("ballType", "small"),
-        "count": count,
+        "count": spawn_count,
+        "rawRepeatCount": raw_count,
         "user": event.user.unique_id,
         "gift": {
             "id": getattr(event.gift, "gift_id", None),
@@ -186,7 +210,7 @@ async def on_gift(event: GiftEvent) -> None:
     EVENT_QUEUE.put_nowait(json.dumps(payload))
     client.logger.info(
         "Queued spawn: %sx %s for %s (team=%s)",
-        count,
+        spawn_count,
         event.gift.name,
         event.user.unique_id,
         payload["team"],
@@ -208,4 +232,3 @@ if __name__ == "__main__":
     )
 
     # Connect
-    client.run()
