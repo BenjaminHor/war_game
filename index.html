@@ -100,6 +100,10 @@
         <div id="score-blue" class="score-bar score-blue" style="width: 50%"></div>
       </div>
       <div class="row" id="score-text">Red 50% — Blue 50%</div>
+      <div class="row" id="leaders-row">
+        <div class="pill" id="leader-red">Red MVP: —</div>
+        <div class="pill" id="leader-blue">Blue MVP: —</div>
+      </div>
     </div>
     <div class="footer">
       <button id="btn-pause" class="btn">Pause</button>
@@ -166,7 +170,9 @@
     let winner = null; // TEAM.RED or TEAM.BLUE when someone wins
 
     // External bridge configuration (TikTok gift relay)
-    const BRIDGE_ENDPOINT = 'http://127.0.0.1:9000/next';
+    const BRIDGE_BASE = 'http://127.0.0.1:9000';
+    const BRIDGE_ENDPOINT = `${BRIDGE_BASE}/next`;
+    const BRIDGE_RESET_ENDPOINT = `${BRIDGE_BASE}/reset`;
     let bridgeOnline = false;
 
     // Utilities
@@ -237,6 +243,7 @@
       CANVAS_HEIGHT = GRID_ROWS * CELL_SIZE;
       canvas.width = CANVAS_WIDTH;
       canvas.height = CANVAS_HEIGHT;
+      resetLeaderboardDisplay();
       grid = Array.from({ length: GRID_ROWS }, (_, r) =>
         Array.from({ length: GRID_COLS }, (_, c) => (c < GRID_COLS / 2 ? TEAM.RED : TEAM.BLUE))
       );
@@ -280,6 +287,12 @@
     const modalCancel = document.getElementById('modal-cancel');
     const inputRows = document.getElementById('rows');
     const inputCols = document.getElementById('cols');
+    const leaderLabels = {
+      red: document.getElementById('leader-red'),
+      blue: document.getElementById('leader-blue')
+    };
+    const TEAM_LABEL = { red: 'Red', blue: 'Blue' };
+    const leaderboardState = { red: null, blue: null };
 
     function setBanner(text) {
       if (!text) { banner.hidden = true; banner.textContent = ''; return; }
@@ -304,9 +317,10 @@
       setBanner('');
       updatePauseButton();
       closeSettings();
+      resetBridgeStats();
     }
     btnPause.addEventListener('click', () => { if (!winner) { paused = !paused; updatePauseButton(); setBanner(paused ? 'Paused' : ''); }});
-    btnReset.addEventListener('click', () => { initGrid(GRID_ROWS, GRID_COLS); setBanner(''); updatePauseButton(); });
+    btnReset.addEventListener('click', () => { initGrid(GRID_ROWS, GRID_COLS); setBanner(''); updatePauseButton(); resetBridgeStats(); });
     btnSettings.addEventListener('click', () => openSettings());
     modalApply.addEventListener('click', applySettings);
     modalCancel.addEventListener('click', closeSettings);
@@ -334,7 +348,8 @@
       if (msg.type === 'heartbeat') return;
 
       if (msg.type === 'spawn') {
-        const teamKey = (msg.team || '').toLowerCase() === 'blue' ? TEAM.BLUE : TEAM.RED;
+        const teamName = (msg.team || '').toLowerCase();
+        const teamKey = teamName === 'blue' ? TEAM.BLUE : TEAM.RED;
         const ballType = BALL_TYPES[msg.ballType] ? msg.ballType : 'small';
         const count = Math.max(1, (msg.count | 0) || 1);
         for (let i = 0; i < count; i++) {
@@ -345,6 +360,37 @@
           setBanner(shout);
           setTimeout(() => { if (!winner && !paused) setBanner(''); }, 1500);
         }
+        if (msg.leaderboard) updateLeaderboard(msg.leaderboard);
+      }
+    }
+
+    function formatLeader(team, entry) {
+      const label = TEAM_LABEL[team] || team;
+      if (!entry || !entry.user) return `${label} MVP: —`;
+      const value = entry.value != null ? `${entry.value}💎` : '';
+      return value ? `${label} MVP: ${entry.user} (${value})` : `${label} MVP: ${entry.user}`;
+    }
+
+    function updateLeaderboard(snapshot) {
+      if (!snapshot || typeof snapshot !== 'object') return;
+      for (const team of Object.keys(leaderLabels)) {
+        const el = leaderLabels[team];
+        if (!el) continue;
+        const entry = snapshot[team] ?? null;
+        leaderboardState[team] = entry;
+        el.textContent = formatLeader(team, entry);
+      }
+    }
+
+    function resetLeaderboardDisplay() {
+      updateLeaderboard({ red: null, blue: null });
+    }
+
+    async function resetBridgeStats() {
+      try {
+        await fetch(BRIDGE_RESET_ENDPOINT, { method: 'POST', cache: 'no-store' });
+      } catch (err) {
+        if (bridgeOnline) console.warn('Failed to reset bridge stats:', err);
       }
     }
 

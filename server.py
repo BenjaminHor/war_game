@@ -4,6 +4,7 @@ import queue
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from collections import defaultdict
 from typing import Any, Dict, Optional, Tuple
 
 from TikTokLive.client.client import TikTokLiveClient
@@ -21,6 +22,7 @@ GIFT_MAPPING: Dict[str, Dict[str, Any]] = {
 }
 
 DEFAULT_GIFT = {"team": "red", "ballType": "small"}
+KNOWN_TEAMS = ("red", "blue")
 
 # Queue used to hand off events from TikTokLive callbacks to the HTTP bridge.
 EVENT_QUEUE: "queue.Queue[str]" = queue.Queue()
@@ -28,6 +30,9 @@ EVENT_QUEUE: "queue.Queue[str]" = queue.Queue()
 # Track gift streaks per (user, gift) so streakable gifts can spawn instantly
 # without double-counting when TikTok emits the final "streak finished" packet.
 STREAK_COUNTS: Dict[Tuple[str, str], int] = {}
+
+# Tally diamond contributions per team so we can surface top supporters.
+TEAM_TOTALS: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
 
 # --- Lightweight long-poll bridge for the browser ------------------------------
 
@@ -75,20 +80,25 @@ class EventRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = self.path.split("?", 1)[0]
-        if path != "/simulate":
+        if path == "/simulate":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length)
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except json.JSONDecodeError:
+                self.send_error(HTTPStatus.BAD_REQUEST, "Invalid JSON body")
+                return
+
+            EVENT_QUEUE.put_nowait(json.dumps(data))
+            body = json.dumps({"status": "queued"}).encode("utf-8")
+        elif path == "/reset":
+            STREAK_COUNTS.clear()
+            TEAM_TOTALS.clear()
+            body = json.dumps({"status": "reset"}).encode("utf-8")
+        else:
             self.send_error(HTTPStatus.NOT_FOUND, "Unknown endpoint")
             return
 
-        length = int(self.headers.get("Content-Length", "0"))
-        raw = self.rfile.read(length)
-        try:
-            data = json.loads(raw.decode("utf-8"))
-        except json.JSONDecodeError:
-            self.send_error(HTTPStatus.BAD_REQUEST, "Invalid JSON body")
-            return
-
-        EVENT_QUEUE.put_nowait(json.dumps(data))
-        body = json.dumps({"status": "queued"}).encode("utf-8")
         self.send_response(HTTPStatus.OK)
         self._set_common_headers()
         self.send_header("Content-Type", "application/json")
@@ -112,7 +122,7 @@ def start_bridge_server(host: str = "127.0.0.1", port: int = 9000) -> None:
 
 
 client: TikTokLiveClient = TikTokLiveClient(
-    unique_id="@calebhammercomposer"
+    unique_id="@sinless_6x3"
 )
 
 
@@ -149,6 +159,27 @@ def _streak_key(event: GiftEvent) -> Tuple[str, str]:
     return user_key, gift_key
 
 
+def _record_contribution(team: str, user: str, amount: int) -> None:
+    if amount <= 0:
+        return
+    team_key = team.lower()
+    if team_key not in KNOWN_TEAMS:
+        TEAM_TOTALS[team_key]  # ensure key exists even if unknown
+    TEAM_TOTALS[team_key][user] += amount
+
+
+def _leaderboard_snapshot() -> Dict[str, Optional[Dict[str, Any]]]:
+    snapshot: Dict[str, Optional[Dict[str, Any]]] = {}
+    for team in KNOWN_TEAMS:
+        totals = TEAM_TOTALS.get(team, {})
+        if not totals:
+            snapshot[team] = None
+            continue
+        user, value = max(totals.items(), key=lambda item: item[1])
+        snapshot[team] = {"user": user, "value": value}
+    return snapshot
+
+
 @client.on(ConnectEvent)
 async def on_connect(event: ConnectEvent) -> None:
     client.logger.info(f"Connected to @{event.unique_id}!")
@@ -165,15 +196,14 @@ async def on_gift(event: GiftEvent) -> None:
         event.repeat_count,
         event.user.unique_id,
     )
-    mapping = DEFAULT_GIFT
-    # mapping = _resolve_gift(event)
-    # if not mapping:
-    #     client.logger.debug(
-    #         "Gift %s (%s) has no mapping; skipping",
-    #         getattr(event.gift, "gift_id", "?"),
-    #         event.gift.name,
-    #     )
-    #     return
+    mapping = _resolve_gift(event)
+    if not mapping:
+        client.logger.debug(
+            "Gift %s (%s) has no mapping; using default",
+            getattr(event.gift, "gift_id", "?"),
+            event.gift.name,
+        )
+        mapping = DEFAULT_GIFT
 
     raw_count = max(1, event.repeat_count)
 
@@ -196,9 +226,13 @@ async def on_gift(event: GiftEvent) -> None:
         )
         return
 
+    team_name = (mapping.get("team") or DEFAULT_GIFT["team"]).lower()
+    diamond_value = (event.gift.diamond_count or 0) * spawn_count
+    _record_contribution(team_name, event.user.unique_id, diamond_value)
+
     payload = {
         "type": "spawn",
-        "team": mapping.get("team", "red"),
+        "team": team_name,
         "ballType": mapping.get("ballType", "small"),
         "count": spawn_count,
         "rawRepeatCount": raw_count,
@@ -208,6 +242,7 @@ async def on_gift(event: GiftEvent) -> None:
             "name": event.gift.name,
             "diamondValue": event.gift.diamond_count,
         },
+        "leaderboard": _leaderboard_snapshot(),
     }
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
@@ -216,7 +251,7 @@ async def on_gift(event: GiftEvent) -> None:
         spawn_count,
         event.gift.name,
         event.user.unique_id,
-        payload["team"],
+        team_name,
     )
 
 
