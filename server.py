@@ -20,6 +20,8 @@ GIFT_MAPPING: Dict[str, Dict[str, Any]] = {
     "rose": {"team": "red", "ballType": "small"},   # Rose (name)
 }
 
+DEFAULT_GIFT = {"team": "red", "ballType": "small"}
+
 # Queue used to hand off events from TikTokLive callbacks to the HTTP bridge.
 EVENT_QUEUE: "queue.Queue[str]" = queue.Queue()
 
@@ -163,14 +165,15 @@ async def on_gift(event: GiftEvent) -> None:
         event.repeat_count,
         event.user.unique_id,
     )
-    mapping = _resolve_gift(event)
-    if not mapping:
-        client.logger.debug(
-            "Gift %s (%s) has no mapping; skipping",
-            getattr(event.gift, "gift_id", "?"),
-            event.gift.name,
-        )
-        return
+    mapping = DEFAULT_GIFT
+    # mapping = _resolve_gift(event)
+    # if not mapping:
+    #     client.logger.debug(
+    #         "Gift %s (%s) has no mapping; skipping",
+    #         getattr(event.gift, "gift_id", "?"),
+    #         event.gift.name,
+    #     )
+    #     return
 
     raw_count = max(1, event.repeat_count)
 
@@ -232,3 +235,4 @@ if __name__ == "__main__":
     )
 
     # Connect
+    client.run()
