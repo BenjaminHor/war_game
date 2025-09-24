@@ -152,9 +152,11 @@
     // Ball presets (small/medium/big)
     const BALL_TYPES = {
       small: { radius: 6, speed: 1.2, bounces: 3, trail: 12, flipSize: 1 },
-      medium: { radius: 8, speed: 1.5, bounces: 7, trail: 16, flipSize: 2 },
-      big: { radius: 11, speed: 1.9, bounces: 12, trail: 18, flipSize: 3 } // 3x3 footprint (9 tiles)
+      medium: { radius: 8, speed: 1.5, bounces: 7, trail: 18, flipSize: 2 },
+      big: { radius: 11, speed: 1.9, bounces: 12, trail: 22, flipSize: 3 } // 3x3 footprint (9 tiles)
     };
+    const BALL_SPAWN_DURATION_MS = 420;
+    const BALL_SPAWN_FLASH_MS = 900;
     let currentBallType = 'small';
 
     // Canvas setup
@@ -179,6 +181,11 @@
     function randRange(min, max) { return Math.random() * (max - min) + min; }
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
     function lerp(a, b, t) { return a + (b - a) * t; }
+    function easeOutBack(t) {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
     function mixColor(hexA, hexB, t) {
       const a = parseInt(hexA.slice(1), 16);
       const b = parseInt(hexB.slice(1), 16);
@@ -197,6 +204,7 @@
     // Spawn a ball
     function spawnBall(team, type = currentBallType) {
       const preset = BALL_TYPES[type] || BALL_TYPES.medium;
+      const born = performance.now();
 
       // Choose a random cell currently controlled by the team
       const cells = [];
@@ -223,6 +231,7 @@
 
       balls.push({
         team,
+        type,
         x, y,
         dx, dy,
         r: preset.radius,
@@ -232,7 +241,9 @@
         trailMax: preset.trail,
         flipSize: preset.flipSize || 1,
         cellC: Math.floor(x / CELL_SIZE),
-        cellR: Math.floor(y / CELL_SIZE)
+        cellR: Math.floor(y / CELL_SIZE),
+        spawnedAt: born,
+        spawnDuration: BALL_SPAWN_DURATION_MS,
       });
     }
 
@@ -529,14 +540,31 @@
     }
 
     function drawBalls() {
-      const now = performance.now() / 1000;
+      const timestamp = performance.now();
+      const now = timestamp / 1000;
       for (const b of balls) {
+        const type = b.type || 'small';
         const { r, g, b: bb } = hexToRgb(TEAM_COLOR[b.team]);
         const lifeFrac = b.bouncesMax ? Math.max(0, b.bouncesLeft / b.bouncesMax) : 1;
-        const warn = lifeFrac < 0.25;
-        const critical = lifeFrac < 0.1;
-        const blink = warn ? (0.6 + 0.4 * Math.sin(now * (critical ? 16 : 10))) : 1.0;
-        const rdraw = warn ? (b.r * (0.94 + 0.06 * Math.sin(now * 14))) : b.r;
+        const blink = 1;
+        const warn = false;
+        let rdraw = b.r;
+
+        const spawnElapsed = timestamp - (b.spawnedAt || timestamp);
+        const spawnDuration = b.spawnDuration || BALL_SPAWN_DURATION_MS;
+        const spawnProgress = clamp(Math.max(0, spawnElapsed) / Math.max(1, spawnDuration), 0, 1);
+        let spawnScale = 1;
+        if (spawnProgress < 1) {
+          const eased = easeOutBack(spawnProgress);
+          const baseScale = clamp(0.25 + eased * 0.75, 0.25, 1.25);
+          const bounce = 1 + 0.18 * Math.sin(spawnProgress * Math.PI);
+          spawnScale = baseScale * bounce;
+        }
+        rdraw *= spawnScale;
+
+        const spawnGlow = 1 - clamp(spawnElapsed / BALL_SPAWN_FLASH_MS, 0, 1);
+        const trailBoost = type === 'big' ? 0.35 : type === 'medium' ? 0.18 : 0;
+        const accentBoost = type === 'big' ? 0.45 : type === 'medium' ? 0.22 : 0;
 
         // Trail (glow with guaranteed visibility)
         if (b.trail.length > 0) {
@@ -546,8 +574,9 @@
           for (let i = 0; i < b.trail.length; i++) {
             const p = b.trail[i];
             const fade = (i + 1) * invTrail; // ensures the oldest sample still has some weight
-            const alpha = (0.18 + fade * 0.55) * (warn ? (0.8 + 0.2 * blink) : 1);
-            const radius = lerp(Math.max(2, rdraw * 0.35), rdraw * 0.9, fade);
+            const alphaBase = 0.18 + fade * 0.55;
+            const alpha = Math.min(alphaBase * (1 + trailBoost + spawnGlow * 0.6), 0.95);
+            const radius = lerp(Math.max(2, rdraw * 0.35), rdraw * 0.95, fade * (1 + accentBoost * 0.5));
             ctx.globalAlpha = Math.min(alpha, 0.9);
             ctx.fillStyle = `rgba(${r},${g},${bb},1)`;
             ctx.beginPath();
@@ -562,12 +591,12 @@
         ctx.globalCompositeOperation = 'lighter';
         // Subtle pulse to glow radius
         const pulse = 1 + 0.08 * Math.sin(now * 6 + (b.x + b.y) * 0.02);
-        const outer = rdraw * 2.8 * pulse;
-        const inner = rdraw * 1.6 * pulse;
+        const outer = rdraw * (2.8 + accentBoost * 1.2) * pulse;
+        const inner = rdraw * (1.6 + accentBoost * 0.5) * pulse;
 
         // Outer glow
         let grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, outer);
-        grad.addColorStop(0, `rgba(${r},${g},${bb},${0.28 * (warn ? 1.2 * blink : 1)})`);
+        grad.addColorStop(0, `rgba(${r},${g},${bb},${(0.28 + accentBoost * 0.4 + spawnGlow * 0.35) * (warn ? 1.2 * blink : 1)})`);
         grad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
@@ -576,13 +605,27 @@
 
         // Inner glow
         grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, inner);
-        grad.addColorStop(0, `rgba(${r},${g},${bb},${0.35 * (warn ? 1.2 * blink : 1)})`);
+        grad.addColorStop(0, `rgba(${r},${g},${bb},${(0.35 + accentBoost * 0.3 + spawnGlow * 0.25) * (warn ? 1.2 * blink : 1)})`);
         grad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(b.x, b.y, inner, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+
+        if (spawnGlow > 0.01) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          const flashRadius = rdraw * (1.4 + spawnGlow * 1.2);
+          const flash = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, flashRadius);
+          flash.addColorStop(0, `rgba(255,255,255,${0.55 * spawnGlow})`);
+          flash.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = flash;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, flashRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
 
         // Core with highlight
         const lightX = b.x - rdraw * 0.3;
@@ -599,26 +642,49 @@
 
         // Crisp rim (team-specific): Red = black rim, Blue = white rim
         ctx.strokeStyle = (b.team === TEAM.RED) ? 'rgba(0,0,0,0.95)' : 'rgba(255,255,255,0.95)';
-        ctx.lineWidth = 1.6 + (warn ? (1 - lifeFrac) * 0.6 * blink : 0);
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.arc(b.x, b.y, rdraw - 0.3, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Warning ring around the ball as it nears expiry
-        if (warn) {
+        if (type === 'medium' || type === 'big') {
           ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.lineWidth = 2 + (1 - lifeFrac) * 2;
-          ctx.setLineDash([6, 6]);
-          ctx.lineDashOffset = (now * 120) % 12;
-          const ringR = rdraw * 1.6 + 6 * (1 - lifeFrac);
-          const ringColor = critical ? `rgba(255,255,255,${0.9 * blink})` : `rgba(255,220,80,${0.85 * blink})`;
-          ctx.strokeStyle = ringColor;
+          ctx.globalCompositeOperation = 'screen';
+          const pulseFreq = type === 'big' ? 12 : 9;
+          const ringPulse = 1 + 0.12 * Math.sin(now * pulseFreq + b.x * 0.01);
+          const ringRadius = rdraw * (type === 'big' ? 2.4 : 1.9) * ringPulse;
+          ctx.lineWidth = type === 'big' ? 3.2 : 2.2;
+          const ringAlpha = type === 'big'
+            ? Math.min(1, 0.55 + accentBoost + spawnGlow * 0.5)
+            : Math.min(1, 0.45 + accentBoost + spawnGlow * 0.4);
+          ctx.strokeStyle = type === 'big'
+            ? `rgba(190,125,255,${ringAlpha})`
+            : `rgba(255,220,130,${ringAlpha})`;
+          ctx.setLineDash(type === 'big' ? [4, 6] : [6, 10]);
+          ctx.lineDashOffset = (now * 80) % (type === 'big' ? 10 : 16);
           ctx.beginPath();
-          ctx.arc(b.x, b.y, ringR, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, ringRadius, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
+
+        if (type === 'big') {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const crossAlpha = 0.35 + spawnGlow * 0.4;
+          ctx.strokeStyle = `rgba(255,255,255,${crossAlpha})`;
+          ctx.lineWidth = 1.6;
+          const crossRadius = rdraw * 0.8;
+          ctx.beginPath();
+          ctx.moveTo(b.x - crossRadius, b.y);
+          ctx.lineTo(b.x + crossRadius, b.y);
+          ctx.moveTo(b.x, b.y - crossRadius);
+          ctx.lineTo(b.x, b.y + crossRadius);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Outline fading for natural disappearance
       }
     }
 
