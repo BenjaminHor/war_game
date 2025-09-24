@@ -445,16 +445,23 @@
         const blink = warn ? (0.6 + 0.4 * Math.sin(now * (critical ? 16 : 10))) : 1.0;
         const rdraw = warn ? (b.r * (0.94 + 0.06 * Math.sin(now * 14))) : b.r;
 
-        // Trail (simple circles with fading alpha)
-        for (let i = 0; i < b.trail.length; i++) {
-          const p = b.trail[i];
-          const t = i / b.trail.length; // 0..1
-          ctx.globalAlpha = t * 0.35 * (warn ? (0.9 + 0.1 * blink) : 1);
-          ctx.fillStyle = `rgba(${r},${g},${bb},1)`;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, Math.max(2, rdraw * 0.6 * t), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.globalAlpha = 1.0;
+        // Trail (glow with guaranteed visibility)
+        if (b.trail.length > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const invTrail = 1 / b.trail.length;
+          for (let i = 0; i < b.trail.length; i++) {
+            const p = b.trail[i];
+            const fade = (i + 1) * invTrail; // ensures the oldest sample still has some weight
+            const alpha = (0.18 + fade * 0.55) * (warn ? (0.8 + 0.2 * blink) : 1);
+            const radius = lerp(Math.max(2, rdraw * 0.35), rdraw * 0.9, fade);
+            ctx.globalAlpha = Math.min(alpha, 0.9);
+            ctx.fillStyle = `rgba(${r},${g},${bb},1)`;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
         }
 
         // Ball glow (additive)
