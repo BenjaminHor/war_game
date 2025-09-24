@@ -357,8 +357,8 @@
         if (msg.like && msg.user) {
           const likeThreshold = msg.like.threshold != null ? msg.like.threshold : 25;
           const rewardCount = Math.max(1, msg.like.rewardCount || count);
-          const plural = rewardCount === 1 ? '' : 's';
-          shout = `${msg.user} sent ${likeThreshold} ❤️ - ${rewardCount} free small ball${plural}!`;
+          const ballText = rewardCount === 1 ? '1 free small ball' : `${rewardCount} free small balls`;
+          shout = `${msg.user} sent ${likeThreshold} ❤️ - ${ballText}!`;
         } else if (msg.user && msg.gift && msg.gift.name) {
           shout = `${msg.user} sent ${msg.gift.name}!`;
         }

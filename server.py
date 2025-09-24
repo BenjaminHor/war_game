@@ -11,17 +11,20 @@ from TikTokLive.client.client import TikTokLiveClient
 from TikTokLive.client.logger import LogLevel
 from TikTokLive.events import ConnectEvent, GiftEvent, LikeEvent
 
-# --- Gift wiring configuration -------------------------------------------------
 
-# Map TikTok gift identifiers or lowercase names to in-game payloads.
-# Use gift IDs when possible (stable across locales) and fall back to names for
-# quick prototypes. Fill these out with the gifts you expect during the stream.
-GIFT_MAPPING: Dict[str, Dict[str, Any]] = {
-    # Examples — replace with your actual mapping:
-    "rose": {"team": "red", "ballType": "small"},   # Rose (name)
+def _env_lower(name: str, fallback: str) -> str:
+    value = os.getenv(name)
+    if value is None:
+        return fallback
+    normalized = value.strip().lower()
+    return normalized or fallback
+
+
+# Default gift behavior: fallback team + baseline ball type when no explicit routing is desired.
+DEFAULT_GIFT = {
+    "team": _env_lower("DEFAULT_GIFT_TEAM", "red"),
+    "ballType": _env_lower("DEFAULT_GIFT_BALLTYPE", "small"),
 }
-
-DEFAULT_GIFT = {"team": "red", "ballType": "small"}
 KNOWN_TEAMS = ("red", "blue")
 
 # Queue used to hand off events from TikTokLive callbacks to the HTTP bridge.
@@ -38,19 +41,14 @@ LIKE_LAST_TOTAL: Dict[str, int] = defaultdict(int)
 LIKE_THRESHOLD = max(1, int(os.getenv("LIKE_THRESHOLD", "25")))
 
 
-def _env_lower(name: str, fallback: str) -> str:
-    value = os.getenv(name)
-    if value is None:
-        return fallback
-    normalized = value.strip().lower()
-    return normalized or fallback
-
-
 LIKE_REWARD_TEAM = _env_lower(
     "LIKE_REWARD_TEAM",
-    str(DEFAULT_GIFT.get("team", "red")).lower(),
+    DEFAULT_GIFT.get("team", "red"),
 )
-LIKE_REWARD_BALLTYPE = _env_lower("LIKE_REWARD_BALLTYPE", "small")
+LIKE_REWARD_BALLTYPE = _env_lower(
+    "LIKE_REWARD_BALLTYPE",
+    DEFAULT_GIFT.get("ballType", "small"),
+)
 
 
 def _like_reward_team() -> str:
@@ -62,6 +60,16 @@ def _like_reward_team() -> str:
         return fallback
     # Final fallback: first known team
     return KNOWN_TEAMS[0]
+
+
+def _ball_type_for_diamonds(value: int, fallback: str = "small") -> str:
+    if value >= 500:
+        return "big"
+    if value >= 100:
+        return "medium"
+    if value >= 1:
+        return "small"
+    return fallback
 
 # --- Lightweight long-poll bridge for the browser ------------------------------
 
@@ -153,35 +161,8 @@ def start_bridge_server(host: str = "127.0.0.1", port: int = 9000) -> None:
 
 
 client: TikTokLiveClient = TikTokLiveClient(
-    unique_id="@dorainjs"
+    unique_id="@famouswiz"
 )
-
-
-def _resolve_gift(event: GiftEvent) -> Optional[Dict[str, Any]]:
-    """Return the configured mapping for this gift, if any."""
-
-    gift_id_key = str(getattr(event.gift, "gift_id", ""))
-    name_raw = event.gift.name or ""
-    name_key = name_raw.lower()
-
-    mapping = (
-        GIFT_MAPPING.get(gift_id_key)
-        or GIFT_MAPPING.get(name_key)
-        or GIFT_MAPPING.get(name_raw)
-    )
-
-    if mapping:
-        return mapping
-
-    # Last chance: allow prefix matches for convenience (e.g. "rose" -> "rose bouquet")
-    for key, value in GIFT_MAPPING.items():
-        if not key:
-            continue
-        source = str(key).lower()
-        if source == gift_id_key or source == name_key or name_key.startswith(source):
-            return value
-
-    return None
 
 
 def _streak_key(event: GiftEvent) -> Tuple[str, str]:
@@ -227,15 +208,6 @@ async def on_gift(event: GiftEvent) -> None:
     #     event.repeat_count,
     #     event.user.unique_id,
     # )
-    mapping = _resolve_gift(event)
-    if not mapping:
-        client.logger.debug(
-            "Gift %s (%s) has no mapping; using default",
-            getattr(event.gift, "gift_id", "?"),
-            event.gift.name,
-        )
-        mapping = DEFAULT_GIFT
-
     raw_count = max(1, event.repeat_count)
 
     spawn_count = raw_count
@@ -257,33 +229,41 @@ async def on_gift(event: GiftEvent) -> None:
         )
         return
 
-    team_name = (mapping.get("team") or DEFAULT_GIFT["team"]).lower()
-    diamond_value = (event.gift.diamond_count or 0) * spawn_count
+    team_name = str(DEFAULT_GIFT.get("team", "red")).lower()
+    if team_name not in KNOWN_TEAMS:
+        team_name = KNOWN_TEAMS[0]
+    gift_diamonds = event.gift.diamond_count or 0
+    diamond_value = gift_diamonds * spawn_count
     _record_contribution(team_name, event.user.unique_id, diamond_value)
+
+    base_ball_type = str(DEFAULT_GIFT.get("ballType", "small"))
+    ball_type = _ball_type_for_diamonds(gift_diamonds, base_ball_type)
 
     payload = {
         "type": "spawn",
         "team": team_name,
-        "ballType": mapping.get("ballType", "small"),
+        "ballType": ball_type,
         "count": spawn_count,
         "rawRepeatCount": raw_count,
         "user": event.user.unique_id,
         "gift": {
             "id": getattr(event.gift, "gift_id", None),
             "name": event.gift.name,
-            "diamondValue": event.gift.diamond_count,
+            "diamondValue": gift_diamonds,
         },
         "leaderboard": _leaderboard_snapshot(),
     }
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
     client.logger.info(
-        "Queued spawn: %sx %s %s for %s (team=%s)",
+        "Queued spawn: %sx %s %s for %s (team=%s, ball=%s, diamonds=%s)",
         spawn_count,
         event.gift.name,
         event.user.unique_id,
-        event.gift.diamond_count or 0,
+        gift_diamonds,
         team_name,
+        ball_type,
+        diamond_value,
     )
 
 
