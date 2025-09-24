@@ -122,7 +122,7 @@ def start_bridge_server(host: str = "127.0.0.1", port: int = 9000) -> None:
 
 
 client: TikTokLiveClient = TikTokLiveClient(
-    unique_id="@sinless_6x3"
+    unique_id="@thefronk"
 )
 
 
@@ -187,15 +187,15 @@ async def on_connect(event: ConnectEvent) -> None:
 
 @client.on(GiftEvent)
 async def on_gift(event: GiftEvent) -> None:
-    client.logger.info(
-        "Gift received: id=%s name=%s streakable=%s streaking=%s repeat=%s user=%s",
-        getattr(event.gift, "gift_id", "?"),
-        event.gift.name,
-        event.gift.streakable,
-        event.streaking,
-        event.repeat_count,
-        event.user.unique_id,
-    )
+    # client.logger.info(
+    #     "Gift received: id=%s name=%s streakable=%s streaking=%s repeat=%s user=%s",
+    #     getattr(event.gift, "gift_id", "?"),
+    #     event.gift.name,
+    #     event.gift.streakable,
+    #     event.streaking,
+    #     event.repeat_count,
+    #     event.user.unique_id,
+    # )
     mapping = _resolve_gift(event)
     if not mapping:
         client.logger.debug(
@@ -247,10 +247,11 @@ async def on_gift(event: GiftEvent) -> None:
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
     client.logger.info(
-        "Queued spawn: %sx %s for %s (team=%s)",
+        "Queued spawn: %sx %s %s for %s (team=%s)",
         spawn_count,
         event.gift.name,
         event.user.unique_id,
+        event.gift.diamond_count or 0,
         team_name,
     )
 
