@@ -72,6 +72,17 @@
       border: 1px solid rgba(255,255,255,0.08);
       font-size: 12px;
     }
+    .btn { cursor: pointer; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.08); color: #e6e6e6; font-size: 12px; }
+    .btn:hover { background: rgba(255,255,255,0.14); }
+    .btn:active { transform: translateY(1px); }
+    .btn.btn-secondary { background: rgba(255,255,255,0.06); }
+    .banner { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.6); padding: 14px 18px; border-radius: 10px; font-size: 18px; letter-spacing: 0.02em; box-shadow: 0 6px 30px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(255,255,255,0.06); pointer-events: none; }
+    .modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(2px); }
+    .modal { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 320px; background: #191c33; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.06); padding: 16px; color: #e6e6e6; }
+    .modal-title { font-weight: 600; margin-bottom: 12px; }
+    .modal-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0; }
+    .modal-row input { width: 100px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.2); color: #e6e6e6; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
   </style>
   <!-- No external libs; pure Canvas for a fully self-contained file. -->
 </head>
@@ -81,7 +92,7 @@
     <div class="hud">
       <div class="row">
         <div class="pill">Bouncing Ball Territory War — POC</div>
-        <div class="pill">Grid: 20×20</div>
+        <div class="pill" id="grid-size-pill">Grid: 20×20</div>
         <div class="pill">Balls bounce + flip tiles on entry</div>
       </div>
       <div class="score" aria-hidden="true">
@@ -91,18 +102,39 @@
       <div class="row" id="score-text">Red 50% — Blue 50%</div>
     </div>
     <div class="footer">
+      <button id="btn-pause" class="btn">Pause</button>
+      <button id="btn-reset" class="btn">Reset</button>
+      <button id="btn-settings" class="btn">Settings</button>
+      <span style="opacity:0.6">|</span>
       <span class="kbd">R</span> spawn Red ball
       <span class="kbd">B</span> spawn Blue ball
       <span class="kbd">1</span> small • <span class="kbd">2</span> medium • <span class="kbd">3</span> big
+    </div>
+    <div id="banner" class="banner" hidden></div>
+    <div id="modal-backdrop" class="modal-backdrop" hidden></div>
+    <div id="settings-modal" class="modal" hidden>
+      <div class="modal-title">Settings</div>
+      <div class="modal-row">
+        <label for="rows">Rows</label>
+        <input id="rows" type="number" min="5" max="100" step="1" value="20" />
+      </div>
+      <div class="modal-row">
+        <label for="cols">Cols</label>
+        <input id="cols" type="number" min="5" max="100" step="1" value="20" />
+      </div>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn btn-secondary">Cancel</button>
+        <button id="modal-apply" class="btn">Apply</button>
+      </div>
     </div>
   </div>
 
   <script>
     // Configuration
-    const GRID_COLS = 20;
-    const GRID_ROWS = 20;
+    let GRID_COLS = 20;
+    let GRID_ROWS = 20;
     const CANVAS_SIZE = 800; // square canvas
-    const CELL_SIZE = CANVAS_SIZE / GRID_COLS; // assumes square cells and rows == cols for simplicity
+    let CELL_SIZE = CANVAS_SIZE / GRID_COLS; // derived; update on resize
 
     // Teams
     const TEAM = { RED: 1, BLUE: -1, NEUTRAL: 0 };
@@ -126,15 +158,11 @@
     ctx.imageSmoothingEnabled = false;
 
     // Grid state: 2D array of TEAM values
-    const grid = Array.from({ length: GRID_ROWS }, (_, r) =>
-      Array.from({ length: GRID_COLS }, (_, c) => (c < GRID_COLS / 2 ? TEAM.RED : TEAM.BLUE))
-    );
-
-    // Flash overlay for tile-change highlights
-    const flash = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(0));
-
-    // Balls
+    let grid;
+    let flash; // Flash overlay for tile-change highlights
     const balls = [];
+    let paused = false;
+    let winner = null; // TEAM.RED or TEAM.BLUE when someone wins
 
     // Utilities
     function randRange(min, max) { return Math.random() * (max - min) + min; }
@@ -197,12 +225,33 @@
       });
     }
 
+    function initGrid(rows, cols) {
+      GRID_ROWS = Math.max(5, Math.min(100, Math.floor(rows)) || 20);
+      GRID_COLS = Math.max(5, Math.min(100, Math.floor(cols)) || 20);
+      CELL_SIZE = CANVAS_SIZE / GRID_COLS;
+      grid = Array.from({ length: GRID_ROWS }, (_, r) =>
+        Array.from({ length: GRID_COLS }, (_, c) => (c < GRID_COLS / 2 ? TEAM.RED : TEAM.BLUE))
+      );
+      flash = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(0));
+      balls.length = 0;
+      winner = null;
+      paused = false;
+      updateGridSizePill();
+      for (let i = 0; i < 2; i++) spawnBall(TEAM.RED, 'small');
+      for (let i = 0; i < 2; i++) spawnBall(TEAM.BLUE, 'small');
+    }
+
+    function updateGridSizePill() {
+      const pill = document.getElementById('grid-size-pill');
+      if (pill) pill.textContent = `Grid: ${GRID_ROWS}×${GRID_COLS}`;
+    }
+
     // Input: R/B spawn, 1/2/3 choose size
     window.addEventListener('keydown', (e) => {
       if (e.key === 'r' || e.key === 'R') {
-        spawnBall(TEAM.RED);
+        if (!paused && !winner) spawnBall(TEAM.RED);
       } else if (e.key === 'b' || e.key === 'B') {
-        spawnBall(TEAM.BLUE);
+        if (!paused && !winner) spawnBall(TEAM.BLUE);
       } else if (e.key === '1') {
         currentBallType = 'small';
       } else if (e.key === '2') {
@@ -212,12 +261,49 @@
       }
     });
 
-    // Initial seed balls (optional little chaos)
-    for (let i = 0; i < 2; i++) spawnBall(TEAM.RED, 'small');
-    for (let i = 0; i < 2; i++) spawnBall(TEAM.BLUE, 'small');
+    // Buttons and modal wiring
+    const btnPause = document.getElementById('btn-pause');
+    const btnReset = document.getElementById('btn-reset');
+    const btnSettings = document.getElementById('btn-settings');
+    const banner = document.getElementById('banner');
+    const modal = document.getElementById('settings-modal');
+    const backdrop = document.getElementById('modal-backdrop');
+    const modalApply = document.getElementById('modal-apply');
+    const modalCancel = document.getElementById('modal-cancel');
+    const inputRows = document.getElementById('rows');
+    const inputCols = document.getElementById('cols');
+
+    function setBanner(text) {
+      if (!text) { banner.hidden = true; banner.textContent = ''; return; }
+      banner.textContent = text;
+      banner.hidden = false;
+    }
+    function updatePauseButton() { btnPause.textContent = paused ? 'Resume' : 'Pause'; }
+    function openSettings() {
+      inputRows.value = GRID_ROWS;
+      inputCols.value = GRID_COLS;
+      modal.hidden = false;
+      backdrop.hidden = false;
+    }
+    function closeSettings() {
+      modal.hidden = true;
+      backdrop.hidden = true;
+    }
+    function applySettings() {
+      const r = parseInt(inputRows.value, 10);
+      const c = parseInt(inputCols.value, 10);
+      initGrid(r, c);
+      closeSettings();
+    }
+    btnPause.addEventListener('click', () => { if (!winner) { paused = !paused; updatePauseButton(); setBanner(paused ? 'Paused' : ''); }});
+    btnReset.addEventListener('click', () => { initGrid(GRID_ROWS, GRID_COLS); setBanner(''); updatePauseButton(); });
+    btnSettings.addEventListener('click', () => openSettings());
+    modalApply.addEventListener('click', applySettings);
+    modalCancel.addEventListener('click', closeSettings);
 
     // Simulation step
     function update() {
+      if (paused || winner) return;
       // Fade flashes
       for (let r = 0; r < GRID_ROWS; r++) {
         for (let c = 0; c < GRID_COLS; c++) {
@@ -433,7 +519,21 @@
       }
     }
 
-    // Score
+    // Win + Score
+    function checkWin() {
+      let red = 0, blue = 0;
+      const total = GRID_ROWS * GRID_COLS;
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          if (grid[r][c] === TEAM.RED) red++;
+          else if (grid[r][c] === TEAM.BLUE) blue++;
+        }
+      }
+      if (red === total) return TEAM.RED;
+      if (blue === total) return TEAM.BLUE;
+      return null;
+    }
+
     function computeScore() {
       let red = 0, blue = 0;
       for (let r = 0; r < GRID_ROWS; r++) {
@@ -463,11 +563,23 @@
     // Main loop
     function frame() {
       update();
+      if (!winner) {
+        const w = checkWin();
+        if (w) {
+          winner = w;
+          paused = true;
+          setBanner(winner === TEAM.RED ? 'Red Wins!' : 'Blue Wins!');
+          updatePauseButton();
+        }
+      }
       drawGrid();
       drawBalls();
       updateHUD();
       requestAnimationFrame(frame);
     }
+    // Initialize and start
+    initGrid(GRID_ROWS, GRID_COLS);
+    updatePauseButton();
     requestAnimationFrame(frame);
   </script>
 </body>
