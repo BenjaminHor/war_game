@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from TikTokLive.client.client import TikTokLiveClient
 from TikTokLive.client.logger import LogLevel
-from TikTokLive.events import ConnectEvent, GiftEvent
+from TikTokLive.events import ConnectEvent, GiftEvent, LikeEvent
 
 # --- Gift wiring configuration -------------------------------------------------
 
@@ -33,6 +33,35 @@ STREAK_COUNTS: Dict[Tuple[str, str], int] = {}
 
 # Tally diamond contributions per team so we can surface top supporters.
 TEAM_TOTALS: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
+LIKE_PROGRESS: Dict[str, int] = defaultdict(int)
+LIKE_LAST_TOTAL: Dict[str, int] = defaultdict(int)
+LIKE_THRESHOLD = max(1, int(os.getenv("LIKE_THRESHOLD", "25")))
+
+
+def _env_lower(name: str, fallback: str) -> str:
+    value = os.getenv(name)
+    if value is None:
+        return fallback
+    normalized = value.strip().lower()
+    return normalized or fallback
+
+
+LIKE_REWARD_TEAM = _env_lower(
+    "LIKE_REWARD_TEAM",
+    str(DEFAULT_GIFT.get("team", "red")).lower(),
+)
+LIKE_REWARD_BALLTYPE = _env_lower("LIKE_REWARD_BALLTYPE", "small")
+
+
+def _like_reward_team() -> str:
+    team = LIKE_REWARD_TEAM
+    if team in KNOWN_TEAMS:
+        return team
+    fallback = str(DEFAULT_GIFT.get("team", "red")).lower()
+    if fallback in KNOWN_TEAMS:
+        return fallback
+    # Final fallback: first known team
+    return KNOWN_TEAMS[0]
 
 # --- Lightweight long-poll bridge for the browser ------------------------------
 
@@ -94,6 +123,8 @@ class EventRequestHandler(BaseHTTPRequestHandler):
         elif path == "/reset":
             STREAK_COUNTS.clear()
             TEAM_TOTALS.clear()
+            LIKE_PROGRESS.clear()
+            LIKE_LAST_TOTAL.clear()
             body = json.dumps({"status": "reset"}).encode("utf-8")
         else:
             self.send_error(HTTPStatus.NOT_FOUND, "Unknown endpoint")
@@ -122,7 +153,7 @@ def start_bridge_server(host: str = "127.0.0.1", port: int = 9000) -> None:
 
 
 client: TikTokLiveClient = TikTokLiveClient(
-    unique_id="@thefronk"
+    unique_id="@dorainjs"
 )
 
 
@@ -255,6 +286,88 @@ async def on_gift(event: GiftEvent) -> None:
         team_name,
     )
 
+
+@client.on(LikeEvent)
+async def on_like(event: LikeEvent) -> None:
+    user = event.user.unique_id or getattr(event.user, "user_id", "")
+    if not user:
+        return
+
+    # Prefer total_likes to avoid missing batched events; fall back to the raw like_count.
+    total_raw = getattr(event, "total_likes", None)
+    delta = None
+    if total_raw is not None:
+        try:
+            total_val = int(total_raw)
+        except (TypeError, ValueError):
+            total_val = None
+        if total_val is not None:
+            prev_total = LIKE_LAST_TOTAL[user]
+            if total_val >= prev_total:
+                delta = total_val - prev_total
+                LIKE_LAST_TOTAL[user] = total_val
+            else:
+                # Totals should be monotonic; if they are not, reset our snapshot and skip this delta.
+                LIKE_LAST_TOTAL[user] = total_val
+                delta = 0
+
+    if delta is None or delta <= 0:
+        raw_candidates = (
+            getattr(event, "like_count", None),
+            getattr(event, "likes", None),
+            getattr(event, "count", None),
+        )
+        for raw in raw_candidates:
+            if raw is None:
+                continue
+            try:
+                delta = int(raw)
+            except (TypeError, ValueError):
+                continue
+            if delta > 0:
+                break
+        else:
+            delta = 1  # Minimum progress per event so likes feel responsive.
+
+    if delta <= 0:
+        return
+
+    progress = LIKE_PROGRESS[user] + delta
+    rewards = progress // LIKE_THRESHOLD
+    remainder = progress % LIKE_THRESHOLD
+    LIKE_PROGRESS[user] = remainder
+
+    if rewards <= 0:
+        return
+
+    team_name = _like_reward_team()
+    payload = {
+        "type": "spawn",
+        "team": team_name,
+        "ballType": LIKE_REWARD_BALLTYPE,
+        "count": rewards,
+        "user": user,
+        "source": "like",
+        "like": {
+            "delta": delta,
+            "threshold": LIKE_THRESHOLD,
+            "rewardCount": rewards,
+            "remainder": remainder,
+            "totalLikes": getattr(event, "total_likes", None),
+        },
+        "leaderboard": _leaderboard_snapshot(),
+    }
+
+    EVENT_QUEUE.put_nowait(json.dumps(payload))
+    client.logger.info(
+        "Like threshold %s reached: +%s likes from %s → %s %s ball(s); remainder %s",
+        LIKE_THRESHOLD,
+        delta,
+        user,
+        rewards,
+        LIKE_REWARD_BALLTYPE,
+        remainder,
+    )
 
 if __name__ == "__main__":
     # Enable debug info

@@ -252,8 +252,6 @@
       winner = null;
       paused = false;
       updateGridSizePill();
-      for (let i = 0; i < 2; i++) spawnBall(TEAM.RED, 'small');
-      for (let i = 0; i < 2; i++) spawnBall(TEAM.BLUE, 'small');
     }
 
     function updateGridSizePill() {
@@ -355,10 +353,18 @@
         for (let i = 0; i < count; i++) {
           spawnBall(teamKey, ballType);
         }
-        if (msg.user && msg.gift && msg.gift.name) {
-          const shout = `${msg.user} sent ${msg.gift.name}!`;
+        let shout = '';
+        if (msg.like && msg.user) {
+          const likeThreshold = msg.like.threshold != null ? msg.like.threshold : 25;
+          const rewardCount = Math.max(1, msg.like.rewardCount || count);
+          const plural = rewardCount === 1 ? '' : 's';
+          shout = `${msg.user} sent ${likeThreshold} ❤️ - ${rewardCount} free small ball${plural}!`;
+        } else if (msg.user && msg.gift && msg.gift.name) {
+          shout = `${msg.user} sent ${msg.gift.name}!`;
+        }
+        if (shout) {
           setBanner(shout);
-          setTimeout(() => { if (!winner && !paused) setBanner(''); }, 1500);
+          setTimeout(() => { if (!winner && !paused) setBanner(''); }, 1600);
         }
         if (msg.leaderboard) updateLeaderboard(msg.leaderboard);
       }
