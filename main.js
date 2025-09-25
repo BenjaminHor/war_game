@@ -27,13 +27,13 @@ const TEAM_IMPACT_COLOR = {
   [TEAM.BLUE]: 'rgba(120,170,255,1)',
   [TEAM.NEUTRAL]: 'rgba(120,120,168,1)'
 };
-const SHOCKWAVE_BASE_LIFE = 420;
+const SHOCKWAVE_BASE_LIFE = 250;
 
 // Ball presets (small/medium/big)
 const BALL_TYPES = {
-  small: { radius: 6, speed: 1.2, bounces: 2, trail: 12, flipSize: 1 },
-  medium: { radius: 8, speed: 1.5, bounces: 3, trail: 18, flipSize: 2 },
-  big: { radius: 11, speed: 1.9, bounces: 5, trail: 22, flipSize: 3 } // 3x3 footprint (9 tiles)
+  small: { radius: 6, speed: 1.2, bounces: 1, trail: 12, flipSize: 1 },
+  medium: { radius: 8, speed: 1.5, bounces: 2, trail: 18, flipSize: 2 },
+  big: { radius: 11, speed: 1.9, bounces: 4, trail: 22, flipSize: 3 } // 3x3 footprint (9 tiles)
 };
 const BALL_SPAWN_DURATION_MS = 500;
 const BALL_SPAWN_FLASH_MS = 900;
@@ -706,11 +706,11 @@ function update() {
       let nx = b.x + stepX;
       let ny = b.y + stepY;
 
-      // Border collision
-      if (nx - b.r < 0) { nx = b.r; b.dx = Math.abs(b.dx); b.bouncesLeft--; bouncedThisFrame = true; }
-      else if (nx + b.r > CANVAS_WIDTH) { nx = CANVAS_WIDTH - b.r; b.dx = -Math.abs(b.dx); b.bouncesLeft--; bouncedThisFrame = true; }
-      if (ny - b.r < 0) { ny = b.r; b.dy = Math.abs(b.dy); b.bouncesLeft--; bouncedThisFrame = true; }
-      else if (ny + b.r > CANVAS_HEIGHT) { ny = CANVAS_HEIGHT - b.r; b.dy = -Math.abs(b.dy); b.bouncesLeft--; bouncedThisFrame = true; }
+      // Border collision: reflect without consuming a bounce
+      if (nx - b.r < 0) { nx = b.r; b.dx = Math.abs(b.dx); bouncedThisFrame = true; }
+      else if (nx + b.r > CANVAS_WIDTH) { nx = CANVAS_WIDTH - b.r; b.dx = -Math.abs(b.dx); bouncedThisFrame = true; }
+      if (ny - b.r < 0) { ny = b.r; b.dy = Math.abs(b.dy); bouncedThisFrame = true; }
+      else if (ny + b.r > CANVAS_HEIGHT) { ny = CANVAS_HEIGHT - b.r; b.dy = -Math.abs(b.dy); bouncedThisFrame = true; }
 
       const prevC = b.cellC;
       const prevR = b.cellR;
