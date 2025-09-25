@@ -391,7 +391,22 @@
       [TEAM.BLUE]: '#3d8bff',
       [TEAM.NEUTRAL]: '#3b3f62'
     };
-    let teamFillStyles = {};
+    const TEAM_PULSE_COLOR = {
+      [TEAM.RED]: 'rgba(255,120,160,1)',
+      [TEAM.BLUE]: 'rgba(120,170,255,1)',
+      [TEAM.NEUTRAL]: 'rgba(90,94,138,1)'
+    };
+    const TEAM_SHOCK_COLOR = {
+      [TEAM.RED]: 'rgba(255,160,200,1)',
+      [TEAM.BLUE]: 'rgba(150,190,255,1)',
+      [TEAM.NEUTRAL]: 'rgba(120,124,168,1)'
+    };
+    const TEAM_IMPACT_COLOR = {
+      [TEAM.RED]: 'rgba(255,110,140,1)',
+      [TEAM.BLUE]: 'rgba(120,170,255,1)',
+      [TEAM.NEUTRAL]: 'rgba(120,120,168,1)'
+    };
+    const SHOCKWAVE_BASE_LIFE = 420;
 
     // Ball presets (small/medium/big)
     const BALL_TYPES = {
@@ -414,6 +429,8 @@
     let flash; // Flash overlay for tile-change highlights
     const balls = [];
     const particles = [];
+    const shockwaves = [];
+    const impactWarps = [];
     let paused = false;
     let winner = null; // TEAM.RED or TEAM.BLUE when someone wins
     let lastUpdateTime = performance.now();
@@ -441,33 +458,58 @@
       return { r: (v >> 16) & 255, g: (v >> 8) & 255, b: v & 255 };
     }
 
-    function createTeamFillStyles() {
-      const redGrad = ctx.createLinearGradient(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      redGrad.addColorStop(0, 'rgba(255,82,122,1)');
-      redGrad.addColorStop(0.42, 'rgba(255,46,92,1)');
-      redGrad.addColorStop(1, 'rgba(198,0,46,1)');
+    function withAlpha(color, alpha) {
+      const a = clamp(alpha, 0, 1);
+      if (color.startsWith('#')) {
+        const { r, g, b } = hexToRgb(color);
+        return `rgba(${r},${g},${b},${a})`;
+      }
+      if (color.startsWith('rgba')) {
+        return color.replace(/rgba\(([^,]+),([^,]+),([^,]+),[^)]+\)/, (_, r, g, b) => `rgba(${r},${g},${b},${a})`);
+      }
+      if (color.startsWith('rgb')) {
+        return color.replace(/rgb\(([^,]+),([^,]+),([^,]+)\)/, (_, r, g, b) => `rgba(${r},${g},${b},${a})`);
+      }
+      return color;
+    }
 
-      const blueGrad = ctx.createLinearGradient(CANVAS_WIDTH, 0, 0, CANVAS_HEIGHT);
-      blueGrad.addColorStop(0, 'rgba(122,176,255,1)');
-      blueGrad.addColorStop(0.45, 'rgba(74,124,255,1)');
-      blueGrad.addColorStop(1, 'rgba(22,78,240,1)');
+    function getTeamBaseColor(team) {
+      return TEAM_COLOR[team] || '#121528';
+    }
 
-      const neutralGrad = ctx.createRadialGradient(
-        CANVAS_WIDTH * 0.5,
-        CANVAS_HEIGHT * 0.5,
-        Math.max(CANVAS_WIDTH, CANVAS_HEIGHT) * 0.05,
-        CANVAS_WIDTH * 0.5,
-        CANVAS_HEIGHT * 0.5,
-        Math.hypot(CANVAS_WIDTH, CANVAS_HEIGHT) * 0.6
-      );
-      neutralGrad.addColorStop(0, 'rgba(64,66,108,1)');
-      neutralGrad.addColorStop(1, 'rgba(26,28,54,1)');
+    function triggerShockwave(px, py, team, span = 1) {
+      const intensity = Math.max(1, span);
+      const scale = Math.max(0.6, intensity * 0.85);
+      const life = SHOCKWAVE_BASE_LIFE + scale * 160;
+      const startRadius = 6 + scale * 12;
+      const endRadius = 70 + scale * 70;
+      const lineWidth = 1.8 + scale * 1.9;
+      shockwaves.push({
+        x: px,
+        y: py,
+        team,
+        age: 0,
+        life,
+        startRadius,
+        endRadius,
+        lineWidth,
+      });
+    }
 
-      teamFillStyles = {
-        [TEAM.RED]: redGrad,
-        [TEAM.BLUE]: blueGrad,
-        [TEAM.NEUTRAL]: neutralGrad,
-      };
+    function triggerImpactWarp(px, py, team, magnitude = 1) {
+      const clampedMag = Math.max(0.6, magnitude);
+      const life = 320 + clampedMag * 180;
+      const maxRadius = 110 + clampedMag * 70;
+      const innerRadius = 18 + clampedMag * 10;
+      impactWarps.push({
+        x: px,
+        y: py,
+        team,
+        age: 0,
+        life,
+        innerRadius,
+        maxRadius,
+      });
     }
 
     function spawnTileParticles(row, col, team, span = 1) {
@@ -541,6 +583,26 @@
       }
     }
 
+    function updateShockwaves(dt) {
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const wave = shockwaves[i];
+        wave.age += dt * 1000;
+        if (wave.age >= wave.life) {
+          shockwaves.splice(i, 1);
+        }
+      }
+    }
+
+    function updateImpactWarps(dt) {
+      for (let i = impactWarps.length - 1; i >= 0; i--) {
+        const warp = impactWarps[i];
+        warp.age += dt * 1000;
+        if (warp.age >= warp.life) {
+          impactWarps.splice(i, 1);
+        }
+      }
+    }
+
     function drawParticles() {
       if (particles.length === 0) return;
       ctx.save();
@@ -611,7 +673,6 @@
       CANVAS_HEIGHT = GRID_ROWS * CELL_SIZE;
       canvas.width = CANVAS_WIDTH;
       canvas.height = CANVAS_HEIGHT;
-      createTeamFillStyles();
       resetLeaderboardDisplay();
       grid = Array.from({ length: GRID_ROWS }, (_, r) =>
         Array.from({ length: GRID_COLS }, (_, c) => (c < GRID_COLS / 2 ? TEAM.RED : TEAM.BLUE))
@@ -724,6 +785,58 @@
       } finally {
         setTimeout(pollBridge, bridgeOnline ? 120 : 800);
       }
+    }
+
+    function drawShockwaves() {
+      if (shockwaves.length === 0) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const wave of shockwaves) {
+        const t = clamp(wave.age / wave.life, 0, 1);
+        const radius = lerp(wave.startRadius, wave.endRadius, t);
+        const alpha = Math.max(0, 0.35 * (1 - t)) * (wave.team === TEAM.NEUTRAL ? 0.8 : 1);
+        if (alpha <= 0.01) continue;
+        ctx.lineWidth = Math.max(0.8, wave.lineWidth * (1 - t * 0.6));
+        const baseColor = TEAM_SHOCK_COLOR[wave.team] || 'rgba(255,255,255,1)';
+        ctx.strokeStyle = withAlpha(baseColor, alpha);
+        ctx.beginPath();
+        ctx.arc(wave.x, wave.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawImpactWarps() {
+      if (impactWarps.length === 0) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const warp of impactWarps) {
+        const t = clamp(warp.age / warp.life, 0, 1);
+        const ease = 1 - Math.pow(1 - t, 2.4);
+        const radius = lerp(warp.innerRadius, warp.maxRadius, ease);
+        const color = TEAM_IMPACT_COLOR[warp.team] || 'rgba(255,255,255,1)';
+        const inner = radius * 0.25;
+        const mid = radius * 0.65;
+        const grad = ctx.createRadialGradient(warp.x, warp.y, 0, warp.x, warp.y, radius);
+        grad.addColorStop(0, withAlpha(color, clamp(0.55 * (1 - t * 0.6), 0, 0.9)));
+        grad.addColorStop(clamp(inner / radius, 0, 0.6), withAlpha(color, clamp(0.35 * (1 - t * 0.7), 0, 0.6)));
+        grad.addColorStop(clamp(mid / radius, 0, 0.95), withAlpha(color, clamp(0.12 * (1 - t), 0, 0.25)));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(warp.x, warp.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalCompositeOperation = 'screen';
+        ctx.lineWidth = Math.max(0.8, 3.2 * (1 - t));
+        ctx.strokeStyle = withAlpha(color, 0.22 * (1 - t));
+        ctx.beginPath();
+        ctx.arc(warp.x, warp.y, radius * 0.55, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalCompositeOperation = 'lighter';
+      }
+      ctx.restore();
     }
 
     function handleBridgeMessage(msg) {
@@ -876,6 +989,8 @@
       }
 
       updateParticles(dt);
+      updateShockwaves(dt);
+      updateImpactWarps(dt);
     }
 
     function flipCell(r, c, team, size = 1) {
@@ -892,6 +1007,14 @@
           grid[rr][cc] = team;
           flash[rr][cc] = 1.0;
           spawnTileParticles(rr, cc, team, strength);
+          if (dr === half && dc === half) {
+            const px = (cc + 0.5) * CELL_SIZE;
+            const py = (rr + 0.5) * CELL_SIZE;
+            triggerShockwave(px, py, team, span);
+            if (span >= 3) {
+              triggerImpactWarp(px, py, team, span);
+            }
+          }
         }
       }
     }
@@ -902,14 +1025,30 @@
       ctx.fillStyle = '#121528';
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
+      const pulseTime = performance.now() * 0.0016;
+
       for (let r = 0; r < GRID_ROWS; r++) {
         for (let c = 0; c < GRID_COLS; c++) {
           const team = grid[r][c];
-          const fill = teamFillStyles[team];
-          ctx.fillStyle = fill || TEAM_COLOR[team] || '#121528';
+          ctx.fillStyle = getTeamBaseColor(team);
           const x = c * CELL_SIZE;
           const y = r * CELL_SIZE;
           ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+
+          const pulseColor = TEAM_PULSE_COLOR[team];
+          if (pulseColor) {
+            const basePhase = pulseTime * 1.45;
+            const phase = basePhase + r * 0.55 + c * 0.4;
+            const wave = Math.sin(phase) + 0.8 * Math.sin(phase * 2.2 + 1.6) + 0.4 * Math.sin(phase * 3.3 - 0.7);
+            const flicker = Math.sin(basePhase * 3.6 + r * 0.9 + c * 1.1) * 0.25;
+            const intensity = clamp(0.08 + (wave + flicker) * 0.09, 0, 0.32);
+            if (intensity > 0.002) {
+              ctx.globalAlpha = intensity;
+              ctx.fillStyle = pulseColor;
+              ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+              ctx.globalAlpha = 1;
+            }
+          }
 
           const glow = flash[r][c];
           if (glow > 0) {
@@ -1143,6 +1282,8 @@
         }
       }
       drawGrid();
+      drawImpactWarps();
+      drawShockwaves();
       drawParticles();
       drawBalls();
       updateHUD();
