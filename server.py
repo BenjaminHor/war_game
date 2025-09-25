@@ -6,6 +6,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from collections import defaultdict
 from typing import Any, Dict, Optional, Tuple
+import random
 
 from TikTokLive.client.client import TikTokLiveClient
 from TikTokLive.client.logger import LogLevel
@@ -41,25 +42,28 @@ LIKE_LAST_TOTAL: Dict[str, int] = defaultdict(int)
 LIKE_THRESHOLD = max(1, int(os.getenv("LIKE_THRESHOLD", "25")))
 
 
-LIKE_REWARD_TEAM = _env_lower(
-    "LIKE_REWARD_TEAM",
-    DEFAULT_GIFT.get("team", "red"),
-)
 LIKE_REWARD_BALLTYPE = _env_lower(
     "LIKE_REWARD_BALLTYPE",
     DEFAULT_GIFT.get("ballType", "small"),
 )
 
+USER_TEAMS: Dict[str, str] = {}
 
-def _like_reward_team() -> str:
-    team = LIKE_REWARD_TEAM
+
+def _normalize_user_id(user: str) -> str:
+    return (user or "").strip().lower()
+
+
+def _team_for_user(user: str) -> str:
+    normalized = _normalize_user_id(user)
+    if not normalized:
+        return random.choice(KNOWN_TEAMS)
+    team = USER_TEAMS.get(normalized)
     if team in KNOWN_TEAMS:
         return team
-    fallback = str(DEFAULT_GIFT.get("team", "red")).lower()
-    if fallback in KNOWN_TEAMS:
-        return fallback
-    # Final fallback: first known team
-    return KNOWN_TEAMS[0]
+    team = random.choice(KNOWN_TEAMS)
+    USER_TEAMS[normalized] = team
+    return team
 
 
 def _ball_type_for_diamonds(value: int, fallback: str = "small") -> str:
@@ -133,6 +137,7 @@ class EventRequestHandler(BaseHTTPRequestHandler):
             TEAM_TOTALS.clear()
             LIKE_PROGRESS.clear()
             LIKE_LAST_TOTAL.clear()
+            USER_TEAMS.clear()
             body = json.dumps({"status": "reset"}).encode("utf-8")
         else:
             self.send_error(HTTPStatus.NOT_FOUND, "Unknown endpoint")
@@ -229,12 +234,18 @@ async def on_gift(event: GiftEvent) -> None:
         )
         return
 
-    team_name = str(DEFAULT_GIFT.get("team", "red")).lower()
-    if team_name not in KNOWN_TEAMS:
-        team_name = KNOWN_TEAMS[0]
+    raw_user_id = event.user.unique_id or getattr(event.user, "user_id", "")
+    user_id = str(raw_user_id) if raw_user_id is not None else ""
+    user_id = user_id.strip()
+    nickname = (getattr(event.user, "nickname", "") or "").strip()
+    user_label = user_id or nickname or "anonymous"
+    assignment_key = user_id or user_label
+    team_name = _team_for_user(assignment_key)
     gift_diamonds = event.gift.diamond_count or 0
     diamond_value = gift_diamonds * spawn_count
-    _record_contribution(team_name, event.user.unique_id, diamond_value)
+    record_name = user_id or user_label
+    if record_name:
+        _record_contribution(team_name, record_name, diamond_value)
 
     base_ball_type = str(DEFAULT_GIFT.get("ballType", "small"))
     ball_type = _ball_type_for_diamonds(gift_diamonds, base_ball_type)
@@ -245,7 +256,7 @@ async def on_gift(event: GiftEvent) -> None:
         "ballType": ball_type,
         "count": spawn_count,
         "rawRepeatCount": raw_count,
-        "user": event.user.unique_id,
+        "user": user_label,
         "gift": {
             "id": getattr(event.gift, "gift_id", None),
             "name": event.gift.name,
@@ -259,7 +270,7 @@ async def on_gift(event: GiftEvent) -> None:
         "%sx %s %s(team=%s, ball=%s, diamonds=%s)",
         spawn_count,
         event.gift.name,
-        event.user.unique_id,
+        user_label,
         team_name,
         ball_type,
         diamond_value,
@@ -268,9 +279,12 @@ async def on_gift(event: GiftEvent) -> None:
 
 @client.on(LikeEvent)
 async def on_like(event: LikeEvent) -> None:
-    user = event.user.unique_id or getattr(event.user, "user_id", "")
-    if not user:
-        return
+    raw_user_id = event.user.unique_id or getattr(event.user, "user_id", "")
+    user_id = str(raw_user_id) if raw_user_id is not None else ""
+    user_id = user_id.strip()
+    nickname = (getattr(event.user, "nickname", "") or "").strip()
+    user_label = user_id or nickname or "anonymous"
+    assignment_key = user_id or user_label
 
     # Prefer total_likes to avoid missing batched events; fall back to the raw like_count.
     total_raw = getattr(event, "total_likes", None)
@@ -281,13 +295,13 @@ async def on_like(event: LikeEvent) -> None:
         except (TypeError, ValueError):
             total_val = None
         if total_val is not None:
-            prev_total = LIKE_LAST_TOTAL[user]
+            prev_total = LIKE_LAST_TOTAL[assignment_key]
             if total_val >= prev_total:
                 delta = total_val - prev_total
-                LIKE_LAST_TOTAL[user] = total_val
+                LIKE_LAST_TOTAL[assignment_key] = total_val
             else:
                 # Totals should be monotonic; if they are not, reset our snapshot and skip this delta.
-                LIKE_LAST_TOTAL[user] = total_val
+                LIKE_LAST_TOTAL[assignment_key] = total_val
                 delta = 0
 
     if delta is None or delta <= 0:
@@ -311,21 +325,21 @@ async def on_like(event: LikeEvent) -> None:
     if delta <= 0:
         return
 
-    progress = LIKE_PROGRESS[user] + delta
+    progress = LIKE_PROGRESS[assignment_key] + delta
     rewards = progress // LIKE_THRESHOLD
     remainder = progress % LIKE_THRESHOLD
-    LIKE_PROGRESS[user] = remainder
+    LIKE_PROGRESS[assignment_key] = remainder
 
     if rewards <= 0:
         return
 
-    team_name = _like_reward_team()
+    team_name = _team_for_user(assignment_key)
     payload = {
         "type": "spawn",
         "team": team_name,
         "ballType": LIKE_REWARD_BALLTYPE,
         "count": rewards,
-        "user": user,
+        "user": user_label,
         "source": "like",
         "like": {
             "delta": delta,
@@ -341,7 +355,7 @@ async def on_like(event: LikeEvent) -> None:
     # client.logger.info(
     #     "+%s likes from %s → %s %s ball(s); remainder %s",
     #     delta,
-    #     user,
+    #     user_label,
     #     rewards,
     #     LIKE_REWARD_BALLTYPE,
     #     remainder,

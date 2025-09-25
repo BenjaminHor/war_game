@@ -31,9 +31,9 @@ const SHOCKWAVE_BASE_LIFE = 250;
 
 // Ball presets (small/medium/big)
 const BALL_TYPES = {
-  small: { radius: 6, speed: 1.2, bounces: 1, trail: 12, flipSize: 1 },
-  medium: { radius: 8, speed: 1.5, bounces: 2, trail: 18, flipSize: 2 },
-  big: { radius: 11, speed: 1.9, bounces: 4, trail: 22, flipSize: 3 } // 3x3 footprint (9 tiles)
+  small: { radius: 6, speed: 1.9, bounces: 1, trail: 12, flipSize: 1 },
+  medium: { radius: 8, speed: 1.35, bounces: 2, trail: 18, flipSize: 2 },
+  big: { radius: 11, speed: 1.2, bounces: 4, trail: 22, flipSize: 3 } // 3x3 footprint (9 tiles)
 };
 const BALL_SPAWN_DURATION_MS = 500;
 const BALL_SPAWN_FLASH_MS = 900;
