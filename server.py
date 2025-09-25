@@ -54,6 +54,34 @@ def _normalize_user_id(user: str) -> str:
     return (user or "").strip().lower()
 
 
+def _user_primary_id(user: Any) -> str:
+    if user is None:
+        return ""
+    for attr in (
+        "unique_id",
+        "user_id",
+        "username",
+        "nick_name",
+        "nickname",
+        "sec_uid",
+        "id",
+    ):
+        value = getattr(user, attr, None)
+        if value:
+            return str(value).strip()
+    return ""
+
+
+def _user_display_name(user: Any) -> str:
+    if user is None:
+        return ""
+    for attr in ("nickname", "nick_name", "username", "unique_id"):
+        value = getattr(user, attr, None)
+        if value:
+            return str(value).strip()
+    return ""
+
+
 def _team_for_user(user: str) -> str:
     normalized = _normalize_user_id(user)
     if not normalized:
@@ -166,13 +194,26 @@ def start_bridge_server(host: str = "127.0.0.1", port: int = 9000) -> None:
 
 
 client: TikTokLiveClient = TikTokLiveClient(
-    unique_id="@sanddigger"
+    unique_id="@bowzoerr"
 )
 
 
 def _streak_key(event: GiftEvent) -> Tuple[str, str]:
-    user_key = event.user.unique_id or getattr(event.user, "user_id", "")
-    gift_key = str(getattr(event.gift, "gift_id", "")) or (event.gift.name or "").lower()
+    user_key = _user_primary_id(getattr(event, "user", None))
+    if not user_key:
+        user_key = _user_display_name(getattr(event, "user", None))
+    if not user_key:
+        user_key = "anonymous"
+    gift_obj = getattr(event, "gift", None)
+    gift_id = None
+    if gift_obj is not None:
+        gift_id = getattr(gift_obj, "gift_id", None) or getattr(gift_obj, "id", None)
+    gift_name = ""
+    if gift_obj is not None:
+        gift_name = getattr(gift_obj, "name", "") or ""
+    gift_key = str(gift_id).strip() if gift_id not in (None, "") else gift_name.lower().strip()
+    if not gift_key:
+        gift_key = "gift"
     return user_key, gift_key
 
 
@@ -215,15 +256,23 @@ async def on_gift(event: GiftEvent) -> None:
     # )
     raw_count = max(1, event.repeat_count)
 
+    gift = event.gift
+    streakable_attr = getattr(gift, "streakable", None)
+    is_streakable = bool(streakable_attr) if streakable_attr is not None else (
+        getattr(gift, "type", None) == 1
+    )
+    repeat_end = getattr(event, "repeat_end", None)
+    is_streaking = is_streakable and not bool(repeat_end)
+
     spawn_count = raw_count
     key = None
     prev = 0
-    if event.gift.streakable:
+    if is_streakable:
         key = _streak_key(event)
         prev = STREAK_COUNTS.get(key, 0)
         spawn_count = max(0, raw_count - prev)
         STREAK_COUNTS[key] = raw_count
-        if not event.streaking:
+        if not is_streaking:
             STREAK_COUNTS.pop(key, None)
 
     if spawn_count <= 0:
@@ -234,10 +283,8 @@ async def on_gift(event: GiftEvent) -> None:
         )
         return
 
-    raw_user_id = event.user.unique_id or getattr(event.user, "user_id", "")
-    user_id = str(raw_user_id) if raw_user_id is not None else ""
-    user_id = user_id.strip()
-    nickname = (getattr(event.user, "nickname", "") or "").strip()
+    user_id = _user_primary_id(getattr(event, "user", None))
+    nickname = _user_display_name(getattr(event, "user", None))
     user_label = user_id or nickname or "anonymous"
     assignment_key = user_id or user_label
     team_name = _team_for_user(assignment_key)
@@ -250,6 +297,7 @@ async def on_gift(event: GiftEvent) -> None:
     base_ball_type = str(DEFAULT_GIFT.get("ballType", "small"))
     ball_type = _ball_type_for_diamonds(gift_diamonds, base_ball_type)
 
+    gift_name = getattr(event.gift, "name", "") or ""
     payload = {
         "type": "spawn",
         "team": team_name,
@@ -258,8 +306,8 @@ async def on_gift(event: GiftEvent) -> None:
         "rawRepeatCount": raw_count,
         "user": user_label,
         "gift": {
-            "id": getattr(event.gift, "gift_id", None),
-            "name": event.gift.name,
+            "id": getattr(event.gift, "gift_id", None) or getattr(event.gift, "id", None),
+            "name": gift_name,
             "diamondValue": gift_diamonds,
         },
         "leaderboard": _leaderboard_snapshot(),
@@ -269,7 +317,7 @@ async def on_gift(event: GiftEvent) -> None:
     client.logger.info(
         "%sx %s %s(team=%s, ball=%s, diamonds=%s)",
         spawn_count,
-        event.gift.name,
+        gift_name,
         user_label,
         team_name,
         ball_type,
@@ -279,10 +327,8 @@ async def on_gift(event: GiftEvent) -> None:
 
 @client.on(LikeEvent)
 async def on_like(event: LikeEvent) -> None:
-    raw_user_id = event.user.unique_id or getattr(event.user, "user_id", "")
-    user_id = str(raw_user_id) if raw_user_id is not None else ""
-    user_id = user_id.strip()
-    nickname = (getattr(event.user, "nickname", "") or "").strip()
+    user_id = _user_primary_id(getattr(event, "user", None))
+    nickname = _user_display_name(getattr(event, "user", None))
     user_label = user_id or nickname or "anonymous"
     assignment_key = user_id or user_label
 
@@ -369,10 +415,8 @@ async def on_comment(event: CommentEvent) -> None:
     if message not in {"1", "2"}:
         return
 
-    raw_user_id = event.user.unique_id or getattr(event.user, "user_id", "")
-    user_id = str(raw_user_id) if raw_user_id is not None else ""
-    user_id = user_id.strip()
-    nickname = (getattr(event.user, "nickname", "") or "").strip()
+    user_id = _user_primary_id(getattr(event, "user", None))
+    nickname = _user_display_name(getattr(event, "user", None))
     user_label = user_id or nickname or "anonymous"
     assignment_key = user_id or user_label
     normalized_key = _normalize_user_id(assignment_key)
