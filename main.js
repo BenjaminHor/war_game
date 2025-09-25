@@ -53,8 +53,8 @@ const WIN_BANNER_DURATION_MS = 10000;
 // Ball presets (small/medium/big)
 const BALL_TYPES = {
   small: { radius: 6, speed: 5.0, bounces: 1, trail: 12, flipSize: 1 },
-  medium: { radius: 8, speed: 2.5, bounces: 2, trail: 18, flipSize: 2 },
-  big: { radius: 11, speed: 2.0, bounces: 4, trail: 22, flipSize: 3 } // 3x3 footprint (9 tiles)
+  medium: { radius: 8, speed: 5.0, bounces: 2, trail: 18, flipSize: 2 },
+  big: { radius: 11, speed: 5.0, bounces: 4, trail: 22, flipSize: 3 } // 3x3 footprint (9 tiles)
 };
 const BALL_SPAWN_DURATION_MS = 500;
 const BALL_SPAWN_FLASH_MS = 900;
@@ -1075,23 +1075,43 @@ function drawBalls() {
     // Core with highlight
     const lightX = b.x - rdraw * 0.3;
     const lightY = b.y - rdraw * 0.3;
-    const g2 = ctx.createRadialGradient(lightX, lightY, rdraw * 0.1, b.x, b.y, rdraw);
-    g2.addColorStop(0, 'rgba(255,255,255,0.9)');
-    g2.addColorStop(0.25, `rgba(255,255,255,0.55)`);
-    g2.addColorStop(0.6, `rgba(${r},${g},${bb},0.95)`);
+    const g2 = ctx.createRadialGradient(lightX, lightY, rdraw * 0.08, b.x, b.y, rdraw);
+    g2.addColorStop(0, 'rgba(255,255,255,0.92)');
+    g2.addColorStop(0.24, 'rgba(255,255,255,0.62)');
+    g2.addColorStop(0.6, `rgba(${r},${g},${bb},0.96)`);
     g2.addColorStop(1, `rgba(${r},${g},${bb},1)`);
+    ctx.save();
+    ctx.shadowColor = `rgba(4, 6, 18, ${0.65 + accentBoost * 0.2})`;
+    ctx.shadowBlur = clamp(rdraw * 0.9, 4, 18);
+    ctx.shadowOffsetY = clamp(rdraw * 0.35, 2, 12);
     ctx.fillStyle = g2;
     ctx.beginPath();
     ctx.arc(b.x, b.y, rdraw, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
-    // Crisp rim (team-specific): Red = black rim, Blue = white rim
-    const rimPulse = 1 + spawnGlow * 0.6;
-    ctx.strokeStyle = (b.team === TEAM.RED) ? `rgba(0,0,0,${0.95 * rimPulse})` : `rgba(255,255,255,${0.95 * rimPulse})`;
-    ctx.lineWidth = 1.6 + spawnGlow * 1.2;
+    // Accent rim and crisp outline for readability
+    const rimWidth = clamp(rdraw * 0.18, 1.3, 3.2);
+    const baseOutlineWidth = clamp(rdraw * 0.32, 1.8, 4.6);
+    const rimRadius = Math.max(0.4, rdraw - rimWidth * 0.45);
+
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = `rgba(8, 10, 22, ${0.8 + spawnGlow * 0.15})`;
+    ctx.lineWidth = baseOutlineWidth;
     ctx.beginPath();
-    ctx.arc(b.x, b.y, rdraw - 0.3, 0, Math.PI * 2);
+    ctx.arc(b.x, b.y, Math.max(0.5, rimRadius), 0, Math.PI * 2);
     ctx.stroke();
+
+    const rimAlpha = clamp(0.86 + spawnGlow * 0.08, 0.86, 0.96);
+    const rimColor = b.team === TEAM.RED ? `rgba(255, 210, 232, ${rimAlpha})` : `rgba(190, 220, 255, ${rimAlpha})`;
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = rimWidth;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, rimRadius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
 
     if (type === 'medium' || type === 'big') {
       ctx.save();

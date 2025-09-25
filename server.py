@@ -197,7 +197,7 @@ def start_bridge_server(host: str = "127.0.0.1", port: int = 9000) -> None:
 
 
 client: TikTokLiveClient = TikTokLiveClient(
-    unique_id="@onyscayi69"
+    unique_id="@thejustalex"
 )
 
 
