@@ -57,12 +57,6 @@
       text-transform: uppercase;
       letter-spacing: 0.18em;
     }
-    .pill-subtle {
-      background: rgba(255,255,255,0.03);
-      font-size: 12px;
-      letter-spacing: 0.03em;
-      font-weight: 500;
-    }
     #grid-size-pill, #ball-type-pill {
       font-size: 12px;
       letter-spacing: 0.04em;
@@ -224,28 +218,30 @@
     .mvp-blue .mvp-card-value { color: #8db6ff; }
     .instructions {
       position: absolute;
-      top: 20px;
-      right: 20px;
-      width: min(360px, 36vw);
-      background: rgba(12, 14, 26, 0.9);
-      border-radius: 16px;
-      padding: 22px 24px;
-      box-shadow: 0 16px 44px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.07);
-      font-size: 15px;
-      line-height: 1.65;
-      backdrop-filter: blur(10px);
+      bottom: 0;
+      right: 0;
+      width: min(300px, 30vw);
+      background: rgba(12, 14, 26, 0.88);
+      border-radius: 16px 0 0 0;
+      padding: 0;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.42), inset 0 0 0 1px rgba(255,255,255,0.06);
+      font-size: 13px;
+      line-height: 1.55;
+      backdrop-filter: blur(8px);
       pointer-events: none;
     }
     .instructions-title {
       font-weight: 650;
-      margin-bottom: 12px;
-      letter-spacing: 0.06em;
+      margin: 0;
+      padding: 16px 20px 6px;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
-      font-size: 13px;
-      opacity: 0.95;
+      font-size: 12px;
+      opacity: 0.9;
+      text-align: center;
     }
-    .instructions-list { margin: 0; padding-left: 20px; }
-    .instructions-list li { margin-bottom: 10px; }
+    .instructions-list { margin: 0; padding: 0 18px 18px 34px; }
+    .instructions-list li { margin-bottom: 8px; }
     .instructions-list li:last-child { margin-bottom: 0; }
     .footer {
       position: absolute;
@@ -289,7 +285,6 @@
             <div class="pill" id="grid-size-pill">Grid: 20×20</div>
             <div class="pill" id="ball-type-pill">Drop Type: Small</div>
           </div>
-          <div class="pill pill-subtle">Balls bounce + flip tiles on entry</div>
         </div>
         <canvas id="game" width="800" height="800"></canvas>
         <div class="scoreboard" id="scoreboard" data-leading="tie">
@@ -321,7 +316,8 @@
           <li id="instruction-like">❤️ Tap like 25× to drop a free small ball for your team.</li>
           <li>🎁 Gifts spawn bigger balls:<br>1-100💎 small · 101-500💎 medium · 501+💎 big.</li>
           <li>⬆️ Bigger balls flip more tiles with each bounce.</li>
-          <li>🏀 Balls flip tiles they hit — fill the grid to win.</li>
+          <li>🔁 Balls bounce on entry and flip every tile they touch.</li>
+          <li>🏀 Fill the grid for your color to win.</li>
         </ul>
       </div>
     <div class="footer">
