@@ -617,23 +617,26 @@ canvas {
 
 .banner {
   position: absolute;
-  top: 50%;
+  top: clamp(16px, 4vh, 32px);
   left: 50%;
-  transform: translate(-50%, -50%);
-  background: rgba(0, 0, 0, 0.6);
-  padding: 10px 14px;
-  border-radius: 12px;
-  font-size: clamp(14px, 2vw, 16px);
-  letter-spacing: 0.01em;
-  line-height: 1.35;
-  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transform: translateX(-50%);
+  background: rgba(8, 12, 28, 0.72);
+  padding: clamp(14px, 2.4vw, 20px) clamp(24px, 4vw, 36px);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: clamp(16px, 2.6vw, 22px);
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+  box-shadow: 0 18px 48px rgba(8, 10, 26, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   pointer-events: none;
-  transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+  transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
   text-align: center;
-  font-weight: 600;
+  font-weight: 700;
   white-space: pre-line;
-  max-width: min(88vw, 360px);
+  max-width: min(88vw, 420px);
   display: inline-block;
+  z-index: 10;
+  backdrop-filter: blur(10px);
 }
 
 .banner[hidden] {
@@ -641,23 +644,24 @@ canvas {
 }
 
 .banner[data-team="red"] {
-  background: linear-gradient(140deg, rgba(90, 16, 32, 0.92), rgba(150, 38, 66, 0.88));
-  box-shadow: 0 14px 48px rgba(255, 86, 140, 0.4), inset 0 0 0 1px rgba(255, 110, 150, 0.55);
+  background: linear-gradient(140deg, rgba(120, 20, 42, 0.92), rgba(186, 48, 86, 0.9));
+  box-shadow: 0 22px 56px rgba(255, 86, 140, 0.48), inset 0 0 0 1px rgba(255, 130, 170, 0.6);
   color: #ffe8f1;
-  text-shadow: 0 0 18px rgba(255, 110, 150, 0.55);
+  text-shadow: 0 0 22px rgba(255, 130, 170, 0.65);
 }
 
 .banner[data-team="blue"] {
-  background: linear-gradient(140deg, rgba(18, 34, 72, 0.92), rgba(42, 72, 128, 0.88));
-  box-shadow: 0 14px 48px rgba(120, 170, 255, 0.4), inset 0 0 0 1px rgba(120, 170, 255, 0.55);
+  background: linear-gradient(140deg, rgba(24, 48, 96, 0.9), rgba(58, 98, 170, 0.9));
+  box-shadow: 0 22px 56px rgba(120, 170, 255, 0.44), inset 0 0 0 1px rgba(140, 190, 255, 0.6);
   color: #e6f2ff;
-  text-shadow: 0 0 18px rgba(120, 170, 255, 0.5);
+  text-shadow: 0 0 22px rgba(140, 190, 255, 0.6);
 }
 
 .banner[data-team="neutral"] {
-  background: linear-gradient(160deg, rgba(24, 28, 48, 0.92), rgba(18, 20, 34, 0.88));
-  box-shadow: 0 10px 38px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  background: linear-gradient(160deg, rgba(28, 32, 56, 0.9), rgba(18, 20, 36, 0.88));
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
   color: #f4f6ff;
+  text-shadow: 0 0 18px rgba(255, 255, 255, 0.18);
 }
 .modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(2px); }
 .modal { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 320px; background: #191c33; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.06); padding: 16px; color: #e6e6e6; }

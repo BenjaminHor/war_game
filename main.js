@@ -734,18 +734,16 @@ function handleBridgeMessage(msg) {
     const userDisplay = userDisplayRaw.trim() || 'Someone';
     const defaultSummary = formatBallSummary(ballType, count);
     const headerLine = `${teamTag} ${userDisplay}`;
-    let shout = `${headerLine}\nDropped ${defaultSummary}!`;
+    let shout = '';
     if (msg.like) {
       const likeThresholdRaw = msg.like.threshold;
       const likeThreshold = likeThresholdRaw != null ? Math.max(1, Number(likeThresholdRaw)) : 25;
-      const rewardCount = Math.max(1, msg.like.rewardCount || count);
-      const rewardSummary = formatBallSummary(ballType, rewardCount);
-      shout = `${headerLine}\nHit ${likeThreshold} ❤️ — ${rewardSummary} unlocked!`;
       if (!Number.isNaN(likeThreshold) && likeThreshold !== likeInstructionThreshold) {
         likeInstructionThreshold = likeThreshold;
         updateInstructions();
       }
-    } else if (msg.gift && msg.gift.name) {
+    }
+    if (msg.gift && msg.gift.name) {
       const giftName = msg.gift.name;
       shout = `${headerLine}\nSent ${giftName} — dropping ${defaultSummary}!`;
     }
