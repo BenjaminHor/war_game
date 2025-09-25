@@ -53,6 +53,31 @@
     #score-blue { right: 0; }
     .score-red { background: linear-gradient(90deg, #ff4d4d, #ff1a1a); }
     .score-blue { background: linear-gradient(90deg, #4da6ff, #1a7bff); }
+    .instructions {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: min(360px, 36vw);
+      background: rgba(12, 14, 26, 0.9);
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: 0 16px 44px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.07);
+      font-size: 15px;
+      line-height: 1.65;
+      backdrop-filter: blur(10px);
+      pointer-events: none;
+    }
+    .instructions-title {
+      font-weight: 650;
+      margin-bottom: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-size: 13px;
+      opacity: 0.95;
+    }
+    .instructions-list { margin: 0; padding-left: 20px; }
+    .instructions-list li { margin-bottom: 10px; }
+    .instructions-list li:last-child { margin-bottom: 0; }
     .footer {
       position: absolute;
       bottom: 16px;
@@ -87,11 +112,19 @@
   <!-- No external libs; pure Canvas for a fully self-contained file. -->
 </head>
 <body>
-  <div class="wrap">
-    <canvas id="game" width="800" height="800"></canvas>
-    <div class="hud">
-      <div class="row">
-        <div class="pill">Bouncing Ball Territory War — POC</div>
+    <div class="wrap">
+      <canvas id="game" width="800" height="800"></canvas>
+      <div class="instructions" id="instructions">
+        <div class="instructions-title">How to Play</div>
+        <ul class="instructions-list">
+          <li id="instruction-like">❤️ Tap like 25× to drop a free small ball for your team.</li>
+          <li>🎁 Gifts spawn bigger balls:<br>1-100💎 small · 101-500💎 medium · 501+💎 big.</li>
+          <li>🏀 Balls flip tiles they hit — fill the grid to win.</li>
+        </ul>
+      </div>
+      <div class="hud">
+        <div class="row">
+          <div class="pill">Bouncing Ball Territory War — POC</div>
         <div class="pill" id="grid-size-pill">Grid: 20×20</div>
         <div class="pill">Balls bounce + flip tiles on entry</div>
       </div>
@@ -397,6 +430,14 @@
     };
     const TEAM_LABEL = { red: 'Red', blue: 'Blue' };
     const leaderboardState = { red: null, blue: null };
+    const instructionLikeEl = document.getElementById('instruction-like');
+    let likeInstructionThreshold = 25;
+
+    function updateInstructions() {
+      if (!instructionLikeEl) return;
+      instructionLikeEl.textContent = `❤️ Tap like ${likeInstructionThreshold}× to drop a free small ball for your team.`;
+    }
+    updateInstructions();
 
     function setBanner(text) {
       if (!text) { banner.hidden = true; banner.textContent = ''; return; }
@@ -461,10 +502,15 @@
         }
         let shout = '';
         if (msg.like && msg.user) {
-          const likeThreshold = msg.like.threshold != null ? msg.like.threshold : 25;
+          const likeThresholdRaw = msg.like.threshold;
+          const likeThreshold = likeThresholdRaw != null ? Math.max(1, Number(likeThresholdRaw)) : 25;
           const rewardCount = Math.max(1, msg.like.rewardCount || count);
           const ballText = rewardCount === 1 ? '1 free small ball' : `${rewardCount} free small balls`;
           shout = `${msg.user} sent ${likeThreshold} ❤️ - ${ballText}!`;
+          if (!Number.isNaN(likeThreshold) && likeThreshold !== likeInstructionThreshold) {
+            likeInstructionThreshold = likeThreshold;
+            updateInstructions();
+          }
         } else if (msg.user && msg.gift && msg.gift.name) {
           shout = `${msg.user} sent ${msg.gift.name}!`;
         }
