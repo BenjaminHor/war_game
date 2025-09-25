@@ -161,7 +161,7 @@ def start_bridge_server(host: str = "127.0.0.1", port: int = 9000) -> None:
 
 
 client: TikTokLiveClient = TikTokLiveClient(
-    unique_id="@famouswiz"
+    unique_id="@thefronk"
 )
 
 
@@ -338,14 +338,14 @@ async def on_like(event: LikeEvent) -> None:
     }
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
-    client.logger.info(
-        "+%s likes from %s → %s %s ball(s); remainder %s",
-        delta,
-        user,
-        rewards,
-        LIKE_REWARD_BALLTYPE,
-        remainder,
-    )
+    # client.logger.info(
+    #     "+%s likes from %s → %s %s ball(s); remainder %s",
+    #     delta,
+    #     user,
+    #     rewards,
+    #     LIKE_REWARD_BALLTYPE,
+    #     remainder,
+    # )
 
 if __name__ == "__main__":
     # Enable debug info
