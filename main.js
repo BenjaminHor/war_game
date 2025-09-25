@@ -22,11 +22,30 @@ const TEAM_SHOCK_COLOR = {
   [TEAM.BLUE]: 'rgba(150,190,255,1)',
   [TEAM.NEUTRAL]: 'rgba(120,124,168,1)'
 };
+const TEAM_GLYPH = {
+  [TEAM.RED]: '🟥',
+  [TEAM.BLUE]: '🟦',
+};
+
+function formatTeamLabel(teamKey) {
+  const glyph = TEAM_GLYPH[teamKey];
+  return `${glyph}`;
+}
+
+function formatBallSummary(type, count) {
+  const label = type === 'big' ? 'big' : type === 'medium' ? 'medium' : 'small';
+  const qtyRaw = Number(count);
+  const safeQty = Number.isFinite(qtyRaw) && qtyRaw > 0 ? Math.round(qtyRaw) : 1;
+  const unit = safeQty === 1 ? 'ball' : 'balls';
+  return `${safeQty} ${label} ${unit}`;
+}
+
 const TEAM_IMPACT_COLOR = {
   [TEAM.RED]: 'rgba(255,110,140,1)',
   [TEAM.BLUE]: 'rgba(120,170,255,1)',
   [TEAM.NEUTRAL]: 'rgba(120,120,168,1)'
 };
+
 const SHOCKWAVE_BASE_LIFE = 250;
 
 // Ball presets (small/medium/big)
@@ -373,8 +392,16 @@ function spawnBall(team, type = currentBallType) {
   const x = clamp(randRange(minX, maxX), minX, maxX);
   const y = clamp(randRange(minY, maxY), minY, maxY);
 
-  // Random direction unit vector
-  const angle = randRange(0, Math.PI * 2);
+  // Bias spawn direction toward diagonals to avoid shallow bounce loops
+  const diagonalAngles = [
+    Math.PI * 0.25,
+    Math.PI * 0.75,
+    Math.PI * 1.25,
+    Math.PI * 1.75,
+  ];
+  const baseAngle = diagonalAngles[Math.floor(Math.random() * diagonalAngles.length)];
+  const jitter = randRange(-Math.PI / 12, Math.PI / 12); // keep within ±15° of the diagonal
+  const angle = (baseAngle + jitter + Math.PI * 2) % (Math.PI * 2);
   const dx = Math.cos(angle) * preset.speed;
   const dy = Math.sin(angle) * preset.speed;
 
@@ -465,10 +492,20 @@ function updateInstructions() {
 }
 updateInstructions();
 
-function setBanner(text) {
-  if (!text) { banner.hidden = true; banner.textContent = ''; return; }
+function setBanner(text, team = null) {
+  if (!banner) return;
+  if (!text) {
+    banner.hidden = true;
+    banner.textContent = '';
+    delete banner.dataset.team;
+    return;
+  }
   banner.textContent = text;
   banner.hidden = false;
+  if (team === TEAM.RED) banner.dataset.team = 'red';
+  else if (team === TEAM.BLUE) banner.dataset.team = 'blue';
+  else if (team === TEAM.NEUTRAL) banner.dataset.team = 'neutral';
+  else delete banner.dataset.team;
 }
 function updatePauseButton() {
   if (!btnPause) return;
@@ -498,7 +535,7 @@ if (btnPause) {
     if (!winner) {
       paused = !paused;
       updatePauseButton();
-      setBanner(paused ? 'Paused' : '');
+      setBanner(paused ? 'Paused' : '', paused ? TEAM.NEUTRAL : null);
     }
   });
 }
@@ -612,26 +649,33 @@ function handleBridgeMessage(msg) {
     const teamName = (msg.team || '').toLowerCase();
     const teamKey = teamName === 'blue' ? TEAM.BLUE : TEAM.RED;
     const ballType = BALL_TYPES[msg.ballType] ? msg.ballType : 'small';
-    const count = Math.max(1, (msg.count | 0) || 1);
+    const countRaw = Number(msg.count);
+    const count = Number.isFinite(countRaw) && countRaw > 0 ? Math.round(countRaw) : Math.max(1, (msg.count | 0) || 1);
     for (let i = 0; i < count; i++) {
       spawnBall(teamKey, ballType);
     }
-    let shout = '';
-    if (msg.like && msg.user) {
+    const teamTag = formatTeamLabel(teamKey);
+    const userDisplayRaw = msg.user != null ? String(msg.user) : '';
+    const userDisplay = userDisplayRaw.trim() || 'Someone';
+    const defaultSummary = formatBallSummary(ballType, count);
+    const headerLine = `${teamTag} ${userDisplay}`;
+    let shout = `${headerLine}\nDropped ${defaultSummary}!`;
+    if (msg.like) {
       const likeThresholdRaw = msg.like.threshold;
       const likeThreshold = likeThresholdRaw != null ? Math.max(1, Number(likeThresholdRaw)) : 25;
       const rewardCount = Math.max(1, msg.like.rewardCount || count);
-      const ballText = rewardCount === 1 ? '1 free small ball' : `${rewardCount} free small balls`;
-      shout = `${msg.user} sent ${likeThreshold} ❤️ - ${ballText}!`;
+      const rewardSummary = formatBallSummary(ballType, rewardCount);
+      shout = `${headerLine}\nHit ${likeThreshold} ❤️ — ${rewardSummary} unlocked!`;
       if (!Number.isNaN(likeThreshold) && likeThreshold !== likeInstructionThreshold) {
         likeInstructionThreshold = likeThreshold;
         updateInstructions();
       }
-    } else if (msg.user && msg.gift && msg.gift.name) {
-      shout = `${msg.user} sent ${msg.gift.name}!`;
+    } else if (msg.gift && msg.gift.name) {
+      const giftName = msg.gift.name;
+      shout = `${headerLine}\nSent ${giftName} — dropping ${defaultSummary}!`;
     }
     if (shout) {
-      setBanner(shout);
+      setBanner(shout, teamKey);
       setTimeout(() => { if (!winner && !paused) setBanner(''); }, 1600);
     }
     if (msg.leaderboard) updateLeaderboard(msg.leaderboard);
@@ -1058,7 +1102,7 @@ function frame() {
     if (w) {
       winner = w;
       paused = true;
-      setBanner(winner === TEAM.RED ? 'Red Wins!' : 'Blue Wins!');
+      setBanner(winner === TEAM.RED ? 'Red Wins!' : 'Blue Wins!', winner);
       updatePauseButton();
     }
   }
@@ -1077,4 +1121,3 @@ initBackgroundParticles();
 updatePauseButton();
 pollBridge();
 requestAnimationFrame(frame);
-
