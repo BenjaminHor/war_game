@@ -35,17 +35,6 @@ canvas {
   border-radius: clamp(16px, 2.8vw, 24px);
   transition: transform 0.45s ease, box-shadow 0.45s ease;
 }
-.hud {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  pointer-events: none;
-  user-select: none;
-  text-align: center;
-  width: 100%;
-  max-width: 960px;
-}
 .arena {
   position: relative;
   width: 100%;
@@ -105,41 +94,6 @@ canvas {
 .arena-frame[data-leading="tie"] { --arena-glow: rgba(128,150,255,0.24); }
 .arena-frame[data-leading="red"] { --arena-glow: rgba(255,96,140,0.28); }
 .arena-frame[data-leading="blue"] { --arena-glow: rgba(120,170,255,0.28); }
-.title-banner {
-  padding: clamp(12px, 3.2vw, 22px) clamp(24px, 5.6vw, 44px);
-  border-radius: 999px;
-  background: linear-gradient(120deg, #3b80ff, #7f5dff 35%, #ff3d3d 70%, #ff6b6b);
-  color: #0c0f1f;
-  text-transform: uppercase;
-  text-align: center;
-  box-shadow: 0 30px 70px rgba(9, 14, 34, 0.75), inset 0 0 0 1px rgba(255,255,255,0.35);
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-  position: relative;
-  width: min(60vw, 82vh, 780px);
-}
-.title-banner-main {
-  font-family: 'Orbitron', 'Rajdhani', 'Montserrat', 'Inter', sans-serif;
-  font-size: clamp(30px, 4.4vw, 62px);
-  font-weight: 900;
-  letter-spacing: clamp(0.18em, calc(0.18em + 0.35vw), 0.26em);
-  color: #0b0d1f;
-  text-shadow: 0 6px 18px rgba(8, 12, 36, 0.55);
-  white-space: normal;
-  line-height: 1.05;
-}
-.title-banner-sub {
-  font-family: 'Rajdhani', 'Montserrat', 'Inter', sans-serif;
-  font-size: clamp(10px, 1.3vw, 15px);
-  letter-spacing: clamp(0.24em, calc(0.24em + 0.4vw), 0.34em);
-  font-weight: 600;
-  opacity: 0.9;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
 .score {
   width: 100%;
   height: 16px;
@@ -490,25 +444,11 @@ canvas {
     padding: clamp(24px, 5vw, 34px) clamp(24px, 6vw, 36px) clamp(12px, 4vw, 18px);
   }
 }
-@media (max-width: 1100px) {
-  .title-banner {
-    width: clamp(300px, 64vw, 640px);
-  }
-  .title-banner-main {
-    font-size: clamp(28px, 5vw, 52px);
-    letter-spacing: clamp(0.18em, calc(0.18em + 0.25vw), 0.24em);
-  }
-  .title-banner-sub {
-    font-size: clamp(10px, 1.8vw, 14px);
-    letter-spacing: clamp(0.22em, calc(0.22em + 0.3vw), 0.3em);
-  }
-}
 @media (max-width: 900px) {
   .main-stack {
     gap: clamp(16px, 5vw, 28px);
     width: min(94vw, 88vh, 760px);
   }
-  .title-banner { width: clamp(260px, 70vw, 560px); }
   .arena-frame { padding: clamp(14px, 4vw, 26px); }
   .arena-frame-inner { padding: clamp(14px, 3.6vw, 24px); }
   .scoreboard { padding: clamp(22px, 5vw, 32px) clamp(18px, 6vw, 32px); }
@@ -518,23 +458,9 @@ canvas {
   .wrap {
     padding: clamp(16px, 5vw, 28px);
     box-sizing: border-box;
-    height: auto;
-    min-height: 100vh;
-  }
-  .title-banner {
-    width: clamp(220px, 88vw, 480px);
-    padding: clamp(12px, 5.6vw, 24px) clamp(16px, 7vw, 32px);
-  }
-  .title-banner-main {
-    font-size: clamp(24px, 6vw, 36px);
-    letter-spacing: clamp(0.14em, calc(0.12em + 0.2vw), 0.2em);
-    white-space: normal;
-  }
-  .title-banner-sub {
-    font-size: clamp(9px, 2.8vw, 12px);
-    letter-spacing: clamp(0.18em, calc(0.16em + 0.22vw), 0.24em);
-    white-space: normal;
-  }
+  height: auto;
+  min-height: 100vh;
+}
   .arena { perspective: 900px; }
   .scoreboard-track {
     grid-template-columns: 1fr;
@@ -555,18 +481,6 @@ canvas {
 }
 @media (max-width: 560px) {
   .main-stack { gap: clamp(14px, 6vw, 24px); }
-  .title-banner {
-    width: clamp(200px, 90vw, 420px);
-    padding: clamp(10px, 5.4vw, 20px) clamp(14px, 7vw, 28px);
-  }
-  .title-banner-main {
-    font-size: clamp(22px, 7vw, 32px);
-    letter-spacing: clamp(0.12em, calc(0.1em + 0.18vw), 0.18em);
-  }
-  .title-banner-sub {
-    font-size: clamp(8px, 2.4vw, 11px);
-    letter-spacing: clamp(0.12em, calc(0.1em + 0.18vw), 0.18em);
-  }
   .arena-frame { border-radius: clamp(22px, 7vw, 34px); }
   .arena-frame-inner { padding: clamp(10px, 4.6vw, 18px); }
   .scoreboard { padding: clamp(20px, 6vw, 30px) clamp(16px, 7vw, 26px); }
@@ -584,14 +498,7 @@ canvas {
   }
 }
 @media (max-height: 760px) {
-  .hud { gap: clamp(10px, 3vw, 18px); }
   .main-stack { width: clamp(320px, 92vw, 700px); }
-  .title-banner {
-    width: clamp(240px, 68vw, 520px);
-    padding: clamp(12px, 4.4vw, 22px) clamp(18px, 6.4vw, 32px);
-  }
-  .title-banner-main { font-size: clamp(24px, 5vw, 40px); letter-spacing: clamp(0.14em, calc(0.12em + 0.22vw), 0.2em); }
-  .title-banner-sub { font-size: clamp(9px, 2.6vw, 12px); letter-spacing: clamp(0.16em, calc(0.14em + 0.2vw), 0.22em); }
   .scoreboard { padding: clamp(18px, 4vw, 26px) clamp(16px, 5vw, 28px); gap: clamp(16px, 3vw, 22px); }
   .scoreboard-track::before { width: clamp(110px, 30vw, 240px); top: -14px; }
   .score-badge { font-size: 9px; padding: 5px 12px; letter-spacing: 0.14em; }
@@ -600,11 +507,7 @@ canvas {
   .instructions { display: none; }
 }
 @media (max-height: 620px) {
-  .hud { gap: clamp(6px, 2.6vw, 14px); }
   .main-stack { width: clamp(300px, 92vw, 620px); }
-  .title-banner { width: clamp(200px, 72vw, 400px); padding: clamp(10px, 3.8vw, 18px) clamp(14px, 6vw, 24px); }
-  .title-banner-main { font-size: clamp(20px, 5.4vw, 30px); letter-spacing: clamp(0.12em, calc(0.1em + 0.16vw), 0.18em); }
-  .title-banner-sub { font-size: clamp(8px, 2.2vw, 10px); letter-spacing: clamp(0.1em, calc(0.08em + 0.16vw), 0.16em); }
   .scoreboard { padding: clamp(14px, 3.8vw, 22px) clamp(12px, 5vw, 24px); }
   .scoreboard-track::before { display: none; }
   .score { height: 12px; }
