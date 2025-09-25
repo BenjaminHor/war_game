@@ -177,6 +177,10 @@
       box-shadow: 0 0 18px rgba(120,180,255,0.25), 0 0 18px rgba(255,120,160,0.25);
     }
     .score-badge {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       font-size: 11px;
       letter-spacing: 0.22em;
       text-transform: uppercase;
@@ -186,8 +190,48 @@
       border: 1px solid transparent;
       background: rgba(255,255,255,0.08);
       opacity: 0.8;
-      transform: perspective(400px) translateZ(0) rotateX(0deg);
-      transition: transform 0.25s ease, opacity 0.25s ease, box-shadow 0.25s ease;
+      --badge-translate-y: 0px;
+      --badge-scale: 1;
+      --badge-tilt: 0deg;
+      transform: translateY(var(--badge-translate-y)) scale(var(--badge-scale)) perspective(400px) rotateX(var(--badge-tilt));
+      transition: transform 0.25s ease, opacity 0.25s ease, box-shadow 0.25s ease, filter 0.35s ease;
+      overflow: visible;
+    }
+    .score-badge-label {
+      display: inline-block;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+    }
+    .score-badge::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.75);
+    }
+    .score-badge.is-pulsing {
+      animation: badgePulseFilter 0.6s ease-out;
+    }
+    .score-badge.is-pulsing::after {
+      animation: badgeAura 0.75s ease-out forwards;
+    }
+    .score-badge.gain::after { background: radial-gradient(circle, rgba(255,255,255,0.55), rgba(255,255,255,0)); }
+    .score-badge.loss::after { background: radial-gradient(circle, rgba(255,255,255,0.25), rgba(255,255,255,0)); }
+    .score-badge-red.gain::after {
+      background: radial-gradient(circle, rgba(255,118,138,0.6), rgba(255,118,138,0));
+    }
+    .score-badge-red.loss::after {
+      background: radial-gradient(circle, rgba(120,120,160,0.45), rgba(120,120,160,0));
+    }
+    .score-badge-blue.gain::after {
+      background: radial-gradient(circle, rgba(128,168,255,0.6), rgba(128,168,255,0));
+    }
+    .score-badge-blue.loss::after {
+      background: radial-gradient(circle, rgba(120,120,160,0.45), rgba(120,120,160,0));
+    }
+    .score-badge-label.is-pulsing {
+      animation: badgeLabelPulse 0.65s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .score-badge-red {
       color: #ffc1c8;
@@ -202,13 +246,76 @@
     #scoreboard[data-leading="red"] .score-badge-red,
     #scoreboard[data-leading="blue"] .score-badge-blue {
       opacity: 1;
-      transform: translateY(-3px) scale(1.06) perspective(400px) rotateX(6deg);
+      --badge-translate-y: -3px;
+      --badge-scale: 1.08;
+      --badge-tilt: 6deg;
       box-shadow: 0 14px 32px rgba(0,0,0,0.32);
     }
     #scoreboard[data-leading="red"] .score-badge-blue,
     #scoreboard[data-leading="blue"] .score-badge-red {
       opacity: 0.65;
-      transform: translateY(0) scale(0.97);
+      --badge-translate-y: 0;
+      --badge-scale: 0.97;
+      --badge-tilt: 0deg;
+    }
+    @keyframes badgePulseFilter {
+      0% { filter: brightness(1); }
+      22% { filter: brightness(1.3); }
+      100% { filter: brightness(1); }
+    }
+    @keyframes badgeAura {
+      0% { opacity: 0.0; transform: scale(0.7); }
+      30% { opacity: 0.85; transform: scale(1.05); }
+      70% { opacity: 0.4; transform: scale(1.3); }
+      100% { opacity: 0; transform: scale(1.5); }
+    }
+    @keyframes badgeLabelPulse {
+      0% { transform: scale(1); filter: brightness(1); }
+      35% { transform: scale(1.18); filter: brightness(1.15); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+    .score-delta {
+      position: absolute;
+      top: -32px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      font-weight: 650;
+      opacity: 0;
+      transform: translateY(6px) scale(0.92);
+      pointer-events: none;
+      box-shadow: 0 18px 32px rgba(5, 8, 22, 0.55), inset 0 0 0 1px rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.08);
+      color: #e8e9f9;
+    }
+    .score-delta.is-active {
+      animation: scoreDeltaPop 1.25s cubic-bezier(0.19, 0.84, 0.32, 1.22);
+    }
+    .score-delta-red { left: 14px; }
+    .score-delta-blue { right: 14px; }
+    .score-delta--gain {
+      background: linear-gradient(135deg, rgba(255,122,142,0.8), rgba(255,182,96,0.65));
+      color: #1c0f15;
+      text-shadow: 0 1px 0 rgba(255,255,255,0.15);
+    }
+    .score-delta--loss {
+      background: linear-gradient(135deg, rgba(102,120,180,0.65), rgba(60,70,120,0.55));
+      color: #e2e6ff;
+    }
+    .score-delta-blue.score-delta--gain {
+      background: linear-gradient(135deg, rgba(120,168,255,0.8), rgba(140,220,255,0.65));
+      color: #0c1628;
+    }
+    .score-delta-blue.score-delta--loss {
+      background: linear-gradient(135deg, rgba(120,130,200,0.6), rgba(70,80,140,0.55));
+    }
+    @keyframes scoreDeltaPop {
+      0% { opacity: 0; transform: translateY(6px) scale(0.9); }
+      15% { opacity: 1; transform: translateY(0) scale(1.02); }
+      65% { opacity: 1; transform: translateY(-4px) scale(1); }
+      100% { opacity: 0; transform: translateY(-18px) scale(0.96); }
     }
     .mvp-strip {
       display: flex;
@@ -357,12 +464,14 @@
         <canvas id="game" width="800" height="800"></canvas>
         <div class="scoreboard" id="scoreboard" data-leading="tie">
           <div class="scoreboard-track">
-            <span class="score-badge score-badge-red">Red</span>
+            <span class="score-badge score-badge-red"><span class="score-badge-label">Red</span></span>
             <div class="score" aria-hidden="true">
               <div id="score-red" class="score-bar score-red" style="width: 50%"></div>
               <div id="score-blue" class="score-bar score-blue" style="width: 50%"></div>
+              <div id="score-delta-red" class="score-delta score-delta-red" hidden></div>
+              <div id="score-delta-blue" class="score-delta score-delta-blue" hidden></div>
             </div>
-            <span class="score-badge score-badge-blue">Blue</span>
+            <span class="score-badge score-badge-blue"><span class="score-badge-label">Blue</span></span>
           </div>
           <div class="mvp-strip" id="leaders-row">
             <div class="mvp-card mvp-red" id="leader-red" data-empty="true">
@@ -464,6 +573,71 @@
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
 
+    const scoreboardEl = document.getElementById('scoreboard');
+    const scoreBadgeRed = scoreboardEl ? scoreboardEl.querySelector('.score-badge-red') : null;
+    const scoreBadgeBlue = scoreboardEl ? scoreboardEl.querySelector('.score-badge-blue') : null;
+    const scoreBadgeRedLabel = scoreBadgeRed ? scoreBadgeRed.querySelector('.score-badge-label') : null;
+    const scoreBadgeBlueLabel = scoreBadgeBlue ? scoreBadgeBlue.querySelector('.score-badge-label') : null;
+    const scoreDeltaRed = document.getElementById('score-delta-red');
+    const scoreDeltaBlue = document.getElementById('score-delta-blue');
+    const scoreBarRed = document.getElementById('score-red');
+    const scoreBarBlue = document.getElementById('score-blue');
+
+    function installBadgeCleanup(badge, label) {
+      if (badge) {
+        badge.addEventListener('animationend', (event) => {
+          if (event.animationName === 'badgePulseFilter') {
+            badge.classList.remove('is-pulsing', 'gain', 'loss');
+          }
+        });
+      }
+      if (label) {
+        label.addEventListener('animationend', (event) => {
+          if (event.animationName === 'badgeLabelPulse') {
+            label.classList.remove('is-pulsing');
+          }
+        });
+      }
+    }
+
+    function installDeltaCleanup(el) {
+      if (!el) return;
+      el.addEventListener('animationend', (event) => {
+        if (event.animationName === 'scoreDeltaPop') {
+          el.hidden = true;
+          el.classList.remove('is-active', 'score-delta--gain', 'score-delta--loss');
+        }
+      });
+    }
+
+    installBadgeCleanup(scoreBadgeRed, scoreBadgeRedLabel);
+    installBadgeCleanup(scoreBadgeBlue, scoreBadgeBlueLabel);
+    installDeltaCleanup(scoreDeltaRed);
+    installDeltaCleanup(scoreDeltaBlue);
+
+    function pulseScoreBadge(badge, label, change) {
+      if (!badge || !label || change === 0) return;
+      badge.classList.remove('gain', 'loss', 'is-pulsing');
+      label.classList.remove('is-pulsing');
+      const polarityClass = change > 0 ? 'gain' : 'loss';
+      badge.classList.add(polarityClass);
+      void badge.offsetWidth; // restart animation
+      void label.offsetWidth;
+      badge.classList.add('is-pulsing');
+      label.classList.add('is-pulsing');
+    }
+
+    function showScoreDelta(el, change) {
+      if (!el || change === 0) return;
+      const polarityClass = change > 0 ? 'score-delta--gain' : 'score-delta--loss';
+      el.classList.remove('score-delta--gain', 'score-delta--loss', 'is-active');
+      el.hidden = false;
+      el.textContent = `${change > 0 ? '+' : ''}${change}`;
+      el.classList.add(polarityClass);
+      void el.offsetWidth;
+      el.classList.add('is-active');
+    }
+
     // Grid state: 2D array of TEAM values
     let grid;
     let flash; // Flash overlay for tile-change highlights
@@ -475,6 +649,7 @@
     let paused = false;
     let winner = null; // TEAM.RED or TEAM.BLUE when someone wins
     let lastUpdateTime = performance.now();
+    let lastScoreSnapshot = null;
 
     const MAX_PARTICLES = 420;
     const PARTICLE_LIFETIME_MS = 420;
@@ -758,6 +933,7 @@
       balls.length = 0;
       particles.length = 0;
       winner = null;
+      lastScoreSnapshot = null;
       paused = false;
       updateGridSizePill();
     }
@@ -1351,18 +1527,32 @@
     }
 
     function updateHUD() {
-      const { redPct, bluePct, redFrac, blueFrac } = computeScore();
-      const redBar = document.getElementById('score-red');
-      const blueBar = document.getElementById('score-blue');
-      if (redBar) redBar.style.width = `${(redFrac * 100).toFixed(2)}%`;
-      if (blueBar) blueBar.style.width = `${(blueFrac * 100).toFixed(2)}%`;
-      const scoreboard = document.getElementById('scoreboard');
-      if (scoreboard) {
+      const stats = computeScore();
+      const { redPct, bluePct, redFrac, blueFrac, red, blue } = stats;
+      if (scoreBarRed) scoreBarRed.style.width = `${(redFrac * 100).toFixed(2)}%`;
+      if (scoreBarBlue) scoreBarBlue.style.width = `${(blueFrac * 100).toFixed(2)}%`;
+
+      if (scoreboardEl) {
         let leading = 'tie';
         if (redPct > bluePct) leading = 'red';
         else if (bluePct > redPct) leading = 'blue';
-        scoreboard.dataset.leading = leading;
+        scoreboardEl.dataset.leading = leading;
       }
+
+      if (lastScoreSnapshot) {
+        const redChange = red - lastScoreSnapshot.red;
+        const blueChange = blue - lastScoreSnapshot.blue;
+        if (redChange !== 0) {
+          pulseScoreBadge(scoreBadgeRed, scoreBadgeRedLabel, redChange);
+          showScoreDelta(scoreDeltaRed, redChange);
+        }
+        if (blueChange !== 0) {
+          pulseScoreBadge(scoreBadgeBlue, scoreBadgeBlueLabel, blueChange);
+          showScoreDelta(scoreDeltaBlue, blueChange);
+        }
+      }
+
+      lastScoreSnapshot = { red, blue };
     }
 
     // Main loop
