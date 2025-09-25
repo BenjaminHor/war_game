@@ -27,9 +27,11 @@
       gap: 24px;
     }
     canvas {
-      box-shadow: 0 10px 40px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(255,255,255,0.05);
-      background: #121528;
-      border-radius: 12px;
+      display: block;
+      box-shadow: 0 30px 80px rgba(8,12,32,0.65), inset 0 0 0 1px rgba(255,255,255,0.06);
+      background: #111527;
+      border-radius: clamp(16px, 2.8vw, 24px);
+      transition: transform 0.45s ease, box-shadow 0.45s ease;
     }
     .hud {
       display: flex;
@@ -40,6 +42,62 @@
       user-select: none;
       text-align: center;
     }
+    .arena {
+      position: relative;
+      width: min(92vw, 960px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      perspective: 1400px;
+    }
+    .arena-frame {
+      position: relative;
+      display: grid;
+      place-items: center;
+      padding: clamp(18px, 3.5vw, 34px);
+      border-radius: clamp(28px, 4vw, 42px);
+      background: linear-gradient(160deg, rgba(16,20,36,0.9), rgba(11,14,28,0.84));
+      box-shadow: 0 30px 78px rgba(8, 12, 28, 0.72), inset 0 0 0 1px rgba(255,255,255,0.05), 0 0 28px var(--arena-glow, rgba(128,150,255,0.24));
+      overflow: visible;
+      pointer-events: auto;
+      transition: box-shadow 0.45s ease, transform 0.45s ease;
+    }
+    .arena-frame::before {
+      content: '';
+      position: absolute;
+      inset: clamp(14px, 2.6vw, 24px);
+      border-radius: inherit;
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+      opacity: 0.2;
+      pointer-events: none;
+      mix-blend-mode: screen;
+    }
+    .arena-frame::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(circle at 50% -20%, rgba(255,255,255,0.14), transparent 60%);
+      opacity: 0.55;
+      pointer-events: none;
+      mix-blend-mode: screen;
+    }
+    .arena-frame-inner {
+      position: relative;
+      display: inline-block;
+      border-radius: clamp(22px, 3.6vw, 32px);
+      padding: clamp(18px, 3vw, 28px);
+      background: linear-gradient(180deg, rgba(13,16,32,0.94), rgba(9,11,26,0.9));
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04), inset 0 0 30px rgba(6,8,20,0.6);
+      pointer-events: auto;
+    }
+    .arena-frame:hover {
+      transform: translateY(-4px) scale(1.005);
+      box-shadow: 0 36px 90px rgba(10, 14, 34, 0.76), inset 0 0 0 1px rgba(255,255,255,0.06), 0 0 32px var(--arena-glow, rgba(128,150,255,0.28));
+    }
+    .arena-frame[data-leading="tie"] { --arena-glow: rgba(128,150,255,0.24); }
+    .arena-frame[data-leading="red"] { --arena-glow: rgba(255,96,140,0.28); }
+    .arena-frame[data-leading="blue"] { --arena-glow: rgba(120,170,255,0.28); }
     .row { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
     .hud-pill-row { justify-content: center; }
     .pill {
@@ -416,25 +474,6 @@
       letter-spacing: 0.04em;
     }
     .instructions-list li:last-child { margin-bottom: 0; }
-    .footer {
-      position: absolute;
-      bottom: 16px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-    .kbd {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      background: rgba(255,255,255,0.08);
-      border-radius: 6px;
-      padding: 4px 8px;
-      box-shadow: inset 0 -2px 0 rgba(0,0,0,0.2);
-      border: 1px solid rgba(255,255,255,0.08);
-      font-size: 12px;
-    }
     .btn { cursor: pointer; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.08); color: #e6e6e6; font-size: 12px; }
     .btn:hover { background: rgba(255,255,255,0.14); }
     .btn:active { transform: translateY(1px); }
@@ -461,7 +500,13 @@
             <div class="pill" id="grid-size-pill">Grid: 20×20</div>
           </div>
         </div>
-        <canvas id="game" width="800" height="800"></canvas>
+        <div class="arena" id="arena">
+          <div class="arena-frame" id="arena-frame" data-leading="tie">
+            <div class="arena-frame-inner">
+              <canvas id="game" width="800" height="800"></canvas>
+            </div>
+          </div>
+        </div>
         <div class="scoreboard" id="scoreboard" data-leading="tie">
           <div class="scoreboard-track">
             <span class="score-badge score-badge-red"><span class="score-badge-label">Red</span></span>
@@ -497,15 +542,6 @@
           <li>🏀 Fill the grid for your color to win.</li>
         </ul>
       </div>
-    <div class="footer">
-      <button id="btn-pause" class="btn">Pause</button>
-      <button id="btn-reset" class="btn">Reset</button>
-      <button id="btn-settings" class="btn">Settings</button>
-      <span style="opacity:0.6">|</span>
-      <span class="kbd">R</span> spawn Red ball
-      <span class="kbd">B</span> spawn Blue ball
-      <span class="kbd">1</span> small • <span class="kbd">2</span> medium • <span class="kbd">3</span> big
-    </div>
     <div id="banner" class="banner" hidden></div>
     <div id="modal-backdrop" class="modal-backdrop" hidden></div>
     <div id="settings-modal" class="modal" hidden>
@@ -582,6 +618,7 @@
     const scoreDeltaBlue = document.getElementById('score-delta-blue');
     const scoreBarRed = document.getElementById('score-red');
     const scoreBarBlue = document.getElementById('score-blue');
+    const arenaFrame = document.getElementById('arena-frame');
 
     function installBadgeCleanup(badge, label) {
       if (badge) {
@@ -636,6 +673,11 @@
       el.classList.add(polarityClass);
       void el.offsetWidth;
       el.classList.add('is-active');
+    }
+
+    function updateArenaLeading(leading) {
+      if (!arenaFrame) return;
+      arenaFrame.dataset.leading = leading;
     }
 
     // Grid state: 2D array of TEAM values
@@ -935,6 +977,8 @@
       winner = null;
       lastScoreSnapshot = null;
       paused = false;
+      if (scoreboardEl) scoreboardEl.dataset.leading = 'tie';
+      updateArenaLeading('tie');
       updateGridSizePill();
     }
 
@@ -996,7 +1040,10 @@
       banner.textContent = text;
       banner.hidden = false;
     }
-    function updatePauseButton() { btnPause.textContent = paused ? 'Resume' : 'Pause'; }
+    function updatePauseButton() {
+      if (!btnPause) return;
+      btnPause.textContent = paused ? 'Resume' : 'Pause';
+    }
     function openSettings() {
       inputRows.value = GRID_ROWS;
       inputCols.value = GRID_COLS;
@@ -1016,9 +1063,26 @@
       closeSettings();
       resetBridgeStats();
     }
-    btnPause.addEventListener('click', () => { if (!winner) { paused = !paused; updatePauseButton(); setBanner(paused ? 'Paused' : ''); }});
-    btnReset.addEventListener('click', () => { initGrid(GRID_ROWS, GRID_COLS); setBanner(''); updatePauseButton(); resetBridgeStats(); });
-    btnSettings.addEventListener('click', () => openSettings());
+    if (btnPause) {
+      btnPause.addEventListener('click', () => {
+        if (!winner) {
+          paused = !paused;
+          updatePauseButton();
+          setBanner(paused ? 'Paused' : '');
+        }
+      });
+    }
+    if (btnReset) {
+      btnReset.addEventListener('click', () => {
+        initGrid(GRID_ROWS, GRID_COLS);
+        setBanner('');
+        updatePauseButton();
+        resetBridgeStats();
+      });
+    }
+    if (btnSettings) {
+      btnSettings.addEventListener('click', () => openSettings());
+    }
     modalApply.addEventListener('click', applySettings);
     modalCancel.addEventListener('click', closeSettings);
 
@@ -1532,12 +1596,13 @@
       if (scoreBarRed) scoreBarRed.style.width = `${(redFrac * 100).toFixed(2)}%`;
       if (scoreBarBlue) scoreBarBlue.style.width = `${(blueFrac * 100).toFixed(2)}%`;
 
+      let leading = 'tie';
+      if (redPct > bluePct) leading = 'red';
+      else if (bluePct > redPct) leading = 'blue';
       if (scoreboardEl) {
-        let leading = 'tie';
-        if (redPct > bluePct) leading = 'red';
-        else if (bluePct > redPct) leading = 'blue';
         scoreboardEl.dataset.leading = leading;
       }
+      updateArenaLeading(leading);
 
       if (lastScoreSnapshot) {
         const redChange = red - lastScoreSnapshot.red;
