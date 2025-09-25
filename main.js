@@ -42,6 +42,11 @@ const TEAM_IMPACT_COLOR = {
   [TEAM.BLUE]: 'rgba(120,170,255,1)',
 };
 
+// Tile durability configuration
+const TILE_MIN_HEALTH = 1;
+const TILE_EDGE_MAX_HEALTH = 4;
+const TILE_DARKEN_AMOUNT = 0.25; // additional darkness applied to the strongest tiles
+
 const SHOCKWAVE_BASE_LIFE = 250;
 const WIN_BANNER_DURATION_MS = 10000;
 
@@ -183,6 +188,45 @@ function withAlpha(color, alpha) {
     return color.replace(/rgb\(([^,]+),([^,]+),([^,]+)\)/, (_, r, g, b) => `rgba(${r},${g},${b},${a})`);
   }
   return color;
+}
+
+function getTileMaxHealth(colIndex, totalCols) {
+  if (totalCols <= 1) return TILE_EDGE_MAX_HEALTH;
+  const maxDistance = (totalCols - 1) / 2;
+  if (maxDistance <= 0) return TILE_EDGE_MAX_HEALTH;
+  const distance = Math.min(colIndex, totalCols - 1 - colIndex);
+  const normalized = clamp(distance / maxDistance, 0, 1);
+  const range = TILE_EDGE_MAX_HEALTH - TILE_MIN_HEALTH;
+  const raw = TILE_MIN_HEALTH + (1 - normalized) * range;
+  return Math.round(clamp(raw, TILE_MIN_HEALTH, TILE_EDGE_MAX_HEALTH));
+}
+
+function computeStrengthFactor(maxHealth) {
+  const range = TILE_EDGE_MAX_HEALTH - TILE_MIN_HEALTH;
+  if (range <= 0) return 0;
+  return clamp((maxHealth - TILE_MIN_HEALTH) / range, 0, 1);
+}
+
+function adjustHexBrightness(hex, brightness) {
+  const { r, g, b } = hexToRgb(hex);
+  const scale = clamp(brightness, 0, 1);
+  const rr = Math.round(r * scale);
+  const gg = Math.round(g * scale);
+  const bb = Math.round(b * scale);
+  return `rgb(${rr},${gg},${bb})`;
+}
+
+function getTileFillColor(tile) {
+  if (!tile) return '#121528';
+  const base = TEAM_COLOR[tile.team] || '#121528';
+  const factor = tile.strengthFactor ?? 0;
+  const darken = TILE_DARKEN_AMOUNT * factor;
+  const currentHealth = tile.health ?? tile.maxHealth ?? TILE_MIN_HEALTH;
+  const damageRatio = tile.maxHealth > 0
+    ? clamp((tile.maxHealth - currentHealth) / tile.maxHealth, 0, 1)
+    : 0;
+  const brightnessBoost = damageRatio * 0.18;
+  return adjustHexBrightness(base, 1 - darken + brightnessBoost);
 }
 
 function getTeamBaseColor(team) {
@@ -377,7 +421,7 @@ function spawnBall(team, type = currentBallType) {
   const cells = [];
   for (let r = 0; r < GRID_ROWS; r++) {
     for (let c = 0; c < GRID_COLS; c++) {
-      if (grid[r][c] === team) cells.push({ r, c });
+      if (grid[r][c].team === team) cells.push({ r, c });
     }
   }
   if (cells.length === 0) return; // No territory to spawn in
@@ -432,8 +476,17 @@ function initGrid(rows, cols) {
   canvas.width = CANVAS_WIDTH;
   canvas.height = CANVAS_HEIGHT;
   resetLeaderboardDisplay();
-  grid = Array.from({ length: GRID_ROWS }, (_, r) =>
-    Array.from({ length: GRID_COLS }, (_, c) => (c < GRID_COLS / 2 ? TEAM.RED : TEAM.BLUE))
+  grid = Array.from({ length: GRID_ROWS }, () =>
+    Array.from({ length: GRID_COLS }, (_, c) => {
+      const team = c < GRID_COLS / 2 ? TEAM.RED : TEAM.BLUE;
+      const maxHealth = getTileMaxHealth(c, GRID_COLS);
+      return {
+        team,
+        health: maxHealth,
+        maxHealth,
+        strengthFactor: computeStrengthFactor(maxHealth),
+      };
+    })
   );
   flash = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(0));
   balls.length = 0;
@@ -804,7 +857,8 @@ function update() {
 
       // When crossing into a new cell, only bounce if it's an opposite color cell
       if (newC !== prevC || newR !== prevR) {
-        const cellTeam = grid[newR][newC];
+        const tile = grid[newR][newC];
+        const cellTeam = tile ? tile.team : null;
         if (cellTeam !== b.team) {
           // Flip the cell (and possibly neighbors), then reflect as a bounce
           flipCell(newR, newC, b.team, b.flipSize);
@@ -847,25 +901,44 @@ function update() {
 function flipCell(r, c, team, size = 1) {
   const span = Math.max(1, size | 0);
   const half = Math.floor(span / 2);
-  const startRow = r - half;
-  const startCol = c - half;
+  const centerRow = clamp(r, 0, GRID_ROWS - 1);
+  const centerCol = clamp(c, 0, GRID_COLS - 1);
+  const startRow = centerRow - half;
+  const startCol = centerCol - half;
   const strength = 0.8 + 0.3 * (span - 1);
+  const processed = new Set();
+  let flippedAny = false;
 
   for (let dr = 0; dr < span; dr++) {
     for (let dc = 0; dc < span; dc++) {
       const rr = clamp(startRow + dr, 0, GRID_ROWS - 1);
       const cc = clamp(startCol + dc, 0, GRID_COLS - 1);
-      grid[rr][cc] = team;
-      flash[rr][cc] = 1.0;
-      spawnTileParticles(rr, cc, team, strength);
-      if (dr === half && dc === half) {
-        const px = (cc + 0.5) * CELL_SIZE;
-        const py = (rr + 0.5) * CELL_SIZE;
-        triggerShockwave(px, py, team, span);
-        if (span >= 3) {
-          triggerImpactWarp(px, py, team, span);
-        }
+      const key = rr * GRID_COLS + cc;
+      if (processed.has(key)) continue;
+      processed.add(key);
+
+      const tile = grid[rr][cc];
+      if (!tile || tile.team === team) continue;
+
+      tile.health = Math.max(0, (tile.health ?? tile.maxHealth) - 1);
+      if (tile.health <= 0) {
+        tile.team = team;
+        tile.health = tile.maxHealth;
+        flash[rr][cc] = 1.0;
+        spawnTileParticles(rr, cc, team, strength);
+        flippedAny = true;
+      } else {
+        flash[rr][cc] = Math.max(flash[rr][cc], 0.35);
       }
+    }
+  }
+
+  if (flippedAny) {
+    const px = (centerCol + 0.5) * CELL_SIZE;
+    const py = (centerRow + 0.5) * CELL_SIZE;
+    triggerShockwave(px, py, team, span);
+    if (span >= 3) {
+      triggerImpactWarp(px, py, team, span);
     }
   }
 }
@@ -880,26 +953,12 @@ function drawGrid() {
 
   for (let r = 0; r < GRID_ROWS; r++) {
     for (let c = 0; c < GRID_COLS; c++) {
-      const team = grid[r][c];
-      ctx.fillStyle = getTeamBaseColor(team);
+      const tile = grid[r][c];
+      const team = tile.team;
+      ctx.fillStyle = getTileFillColor(tile);
       const x = c * CELL_SIZE;
       const y = r * CELL_SIZE;
       ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
-
-      const pulseColor = TEAM_PULSE_COLOR[team];
-      if (pulseColor) {
-        const basePhase = pulseTime * 1.45;
-        const phase = basePhase + r * 0.55 + c * 0.4;
-        const wave = Math.sin(phase) + 0.8 * Math.sin(phase * 2.2 + 1.6) + 0.4 * Math.sin(phase * 3.3 - 0.7);
-        const flicker = Math.sin(basePhase * 3.6 + r * 0.9 + c * 1.1) * 0.25;
-        const intensity = clamp(0.08 + (wave + flicker) * 0.09, 0, 0.32);
-        if (intensity > 0.002) {
-          ctx.globalAlpha = intensity;
-          ctx.fillStyle = pulseColor;
-          ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
-          ctx.globalAlpha = 1;
-        }
-      }
 
       const glow = flash[r][c];
       if (glow > 0) {
@@ -1080,8 +1139,9 @@ function checkWin() {
   const total = GRID_ROWS * GRID_COLS;
   for (let r = 0; r < GRID_ROWS; r++) {
     for (let c = 0; c < GRID_COLS; c++) {
-      if (grid[r][c] === TEAM.RED) red++;
-      else if (grid[r][c] === TEAM.BLUE) blue++;
+      const team = grid[r][c].team;
+      if (team === TEAM.RED) red++;
+      else if (team === TEAM.BLUE) blue++;
     }
   }
   if (red === total) return TEAM.RED;
@@ -1093,8 +1153,9 @@ function computeScore() {
   let red = 0, blue = 0;
   for (let r = 0; r < GRID_ROWS; r++) {
     for (let c = 0; c < GRID_COLS; c++) {
-      if (grid[r][c] === TEAM.RED) red++;
-      else if (grid[r][c] === TEAM.BLUE) blue++;
+      const team = grid[r][c].team;
+      if (team === TEAM.RED) red++;
+      else if (team === TEAM.BLUE) blue++;
     }
   }
   const totalControlled = red + blue;
