@@ -20,39 +20,208 @@
       display: grid;
       place-items: center;
     }
+    .main-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
     canvas {
       box-shadow: 0 10px 40px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(255,255,255,0.05);
       background: #121528;
-      border-radius: 10px;
+      border-radius: 12px;
     }
     .hud {
-      position: absolute;
-      top: 16px;
-      left: 50%;
-      transform: translateX(-50%);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      align-items: center;
+      gap: 12px;
       pointer-events: none;
       user-select: none;
       text-align: center;
     }
-    .row { display: flex; gap: 12px; align-items: center; justify-content: center; }
-    .pill { padding: 6px 10px; background: rgba(255,255,255,0.06); border-radius: 999px; font-size: 12px; letter-spacing: 0.02em; }
-    .score {
-      width: min(82vw, 800px);
-      height: 10px;
+    .row { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
+    .hud-pill-row { justify-content: center; }
+    .pill {
+      padding: 6px 14px;
       background: rgba(255,255,255,0.06);
       border-radius: 999px;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+    }
+    .pill-title {
+      background: linear-gradient(90deg, rgba(255,255,255,0.22), rgba(255,255,255,0.08));
+      color: #0c0f1e;
+      text-shadow: none;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+    }
+    .pill-subtle {
+      background: rgba(255,255,255,0.03);
+      font-size: 12px;
+      letter-spacing: 0.03em;
+      font-weight: 500;
+    }
+    #grid-size-pill, #ball-type-pill {
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+    #ball-type-pill {
+      background: linear-gradient(90deg, rgba(96,144,255,0.28), rgba(255,96,120,0.28));
+      box-shadow: 0 10px 26px rgba(33,112,255,0.25);
+    }
+    .score {
+      width: 100%;
+      height: 14px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 999px;
       overflow: hidden;
-      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07), 0 14px 38px rgba(5,8,18,0.55);
       position: relative; /* allow absolute bars */
     }
-    .score-bar { height: 100%; position: absolute; top: 0; bottom: 0; }
+    .score-bar {
+      height: 100%;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
     #score-red { left: 0; }
     #score-blue { right: 0; }
-    .score-red { background: linear-gradient(90deg, #ff4d4d, #ff1a1a); }
-    .score-blue { background: linear-gradient(90deg, #4da6ff, #1a7bff); }
+    .score-red {
+      background: linear-gradient(90deg, rgba(255,98,98,0.95), rgba(255,32,32,0.92));
+      box-shadow: 0 0 20px rgba(255,70,70,0.35);
+    }
+    .score-blue {
+      background: linear-gradient(90deg, rgba(97,166,255,0.95), rgba(33,112,255,0.92));
+      box-shadow: 0 0 20px rgba(81,145,255,0.35);
+    }
+    .scoreboard {
+      width: min(90vw, 960px);
+      background: rgba(17, 21, 38, 0.9);
+      border-radius: 20px;
+      padding: 22px 24px;
+      box-shadow: 0 20px 55px rgba(5, 8, 16, 0.65), inset 0 0 0 1px rgba(255,255,255,0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      pointer-events: none;
+      position: relative;
+      overflow: hidden;
+    }
+    #scoreboard::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    #scoreboard[data-leading="red"]::after {
+      background: radial-gradient(circle at 12% 50%, rgba(255,70,70,0.22), transparent 60%);
+      opacity: 1;
+    }
+    #scoreboard[data-leading="blue"]::after {
+      background: radial-gradient(circle at 88% 50%, rgba(81,145,255,0.22), transparent 60%);
+      opacity: 1;
+    }
+    .scoreboard-track {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 18px;
+      align-items: center;
+    }
+    .score-badge {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-weight: 650;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255,255,255,0.06);
+      opacity: 0.75;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .score-badge-red {
+      color: #ff8c8c;
+      background: rgba(255,70,70,0.14);
+      border-color: rgba(255,70,70,0.32);
+    }
+    .score-badge-blue {
+      color: #7fb1ff;
+      background: rgba(70,130,255,0.14);
+      border-color: rgba(70,130,255,0.32);
+    }
+    #scoreboard[data-leading="red"] .score-badge-red,
+    #scoreboard[data-leading="blue"] .score-badge-blue {
+      opacity: 1;
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.35);
+    }
+    .mvp-strip {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .mvp-card {
+      position: relative;
+      padding: 18px 22px;
+      border-radius: 18px;
+      background: rgba(10, 13, 26, 0.85);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04), 0 16px 38px rgba(5, 8, 16, 0.55);
+      min-width: 220px;
+      text-align: left;
+      overflow: hidden;
+    }
+    .mvp-card::before {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: inherit;
+      background: linear-gradient(135deg, rgba(255,255,255,0.18), rgba(255,255,255,0));
+      opacity: 0.25;
+      pointer-events: none;
+    }
+    .mvp-card-label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      opacity: 0.7;
+      margin-bottom: 8px;
+    }
+    .mvp-card-name {
+      display: block;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: 0.04em;
+    }
+    .mvp-card-value {
+      display: block;
+      font-size: 13px;
+      margin-top: 6px;
+      opacity: 0.75;
+    }
+    .mvp-card[data-empty="true"] .mvp-card-name {
+      opacity: 0.6;
+    }
+    .mvp-card[data-empty="true"] .mvp-card-value {
+      display: none;
+    }
+    .mvp-red::before {
+      background: linear-gradient(135deg, rgba(255,96,96,0.4), rgba(255,96,96,0));
+    }
+    .mvp-blue::before {
+      background: linear-gradient(135deg, rgba(96,144,255,0.4), rgba(96,144,255,0));
+    }
+    .mvp-red .mvp-card-name { color: #ffb5bc; }
+    .mvp-blue .mvp-card-name { color: #a6c8ff; }
+    .mvp-red .mvp-card-value { color: #ff8f9a; }
+    .mvp-blue .mvp-card-value { color: #8db6ff; }
     .instructions {
       position: absolute;
       top: 20px;
@@ -113,31 +282,48 @@
 </head>
 <body>
     <div class="wrap">
-      <canvas id="game" width="800" height="800"></canvas>
+      <div class="main-stack">
+        <div class="hud">
+          <div class="row hud-pill-row">
+            <div class="pill pill-title">Bouncing Ball Territory War — POC</div>
+            <div class="pill" id="grid-size-pill">Grid: 20×20</div>
+            <div class="pill" id="ball-type-pill">Drop Type: Small</div>
+          </div>
+          <div class="pill pill-subtle">Balls bounce + flip tiles on entry</div>
+        </div>
+        <canvas id="game" width="800" height="800"></canvas>
+        <div class="scoreboard" id="scoreboard" data-leading="tie">
+          <div class="scoreboard-track">
+            <span class="score-badge score-badge-red">Red</span>
+            <div class="score" aria-hidden="true">
+              <div id="score-red" class="score-bar score-red" style="width: 50%"></div>
+              <div id="score-blue" class="score-bar score-blue" style="width: 50%"></div>
+            </div>
+            <span class="score-badge score-badge-blue">Blue</span>
+          </div>
+          <div class="mvp-strip" id="leaders-row">
+            <div class="mvp-card mvp-red" id="leader-red" data-empty="true">
+              <span class="mvp-card-label">Red MVP</span>
+              <span class="mvp-card-name" id="leader-red-name">—</span>
+              <span class="mvp-card-value" id="leader-red-value"></span>
+            </div>
+            <div class="mvp-card mvp-blue" id="leader-blue" data-empty="true">
+              <span class="mvp-card-label">Blue MVP</span>
+              <span class="mvp-card-name" id="leader-blue-name">—</span>
+              <span class="mvp-card-value" id="leader-blue-value"></span>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="instructions" id="instructions">
         <div class="instructions-title">How to Play</div>
         <ul class="instructions-list">
           <li id="instruction-like">❤️ Tap like 25× to drop a free small ball for your team.</li>
           <li>🎁 Gifts spawn bigger balls:<br>1-100💎 small · 101-500💎 medium · 501+💎 big.</li>
+          <li>⬆️ Bigger balls flip more tiles with each bounce.</li>
           <li>🏀 Balls flip tiles they hit — fill the grid to win.</li>
         </ul>
       </div>
-      <div class="hud">
-        <div class="row">
-          <div class="pill">Bouncing Ball Territory War — POC</div>
-        <div class="pill" id="grid-size-pill">Grid: 20×20</div>
-        <div class="pill">Balls bounce + flip tiles on entry</div>
-      </div>
-      <div class="score" aria-hidden="true">
-        <div id="score-red" class="score-bar score-red" style="width: 50%"></div>
-        <div id="score-blue" class="score-bar score-blue" style="width: 50%"></div>
-      </div>
-      <div class="row" id="score-text">Red 50% — Blue 50%</div>
-      <div class="row" id="leaders-row">
-        <div class="pill" id="leader-red">Red MVP: —</div>
-        <div class="pill" id="leader-blue">Blue MVP: —</div>
-      </div>
-    </div>
     <div class="footer">
       <button id="btn-pause" class="btn">Pause</button>
       <button id="btn-reset" class="btn">Reset</button>
@@ -192,11 +378,30 @@
     const BALL_SPAWN_FLASH_MS = 900;
     const PARTICLE_BASE_SPEED = 150;
     let currentBallType = 'small';
+    const BALL_TYPE_LABEL = {
+      small: 'Small',
+      medium: 'Medium',
+      big: 'Big'
+    };
+
+    function updateBallTypePill() {
+      const pill = document.getElementById('ball-type-pill');
+      if (!pill) return;
+      const label = BALL_TYPE_LABEL[currentBallType] || currentBallType;
+      pill.textContent = `Drop Type: ${label}`;
+    }
+
+    function setCurrentBallType(type) {
+      if (!BALL_TYPES[type]) return;
+      currentBallType = type;
+      updateBallTypePill();
+    }
 
     // Canvas setup
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
+    updateBallTypePill();
 
     // Grid state: 2D array of TEAM values
     let grid;
@@ -405,11 +610,11 @@
       } else if (e.key === 'b' || e.key === 'B') {
         if (!paused && !winner) spawnBall(TEAM.BLUE);
       } else if (e.key === '1') {
-        currentBallType = 'small';
+        setCurrentBallType('small');
       } else if (e.key === '2') {
-        currentBallType = 'medium';
+        setCurrentBallType('medium');
       } else if (e.key === '3') {
-        currentBallType = 'big';
+        setCurrentBallType('big');
       }
     });
 
@@ -424,11 +629,18 @@
     const modalCancel = document.getElementById('modal-cancel');
     const inputRows = document.getElementById('rows');
     const inputCols = document.getElementById('cols');
-    const leaderLabels = {
-      red: document.getElementById('leader-red'),
-      blue: document.getElementById('leader-blue')
+    const leaderDisplays = {
+      red: {
+        card: document.getElementById('leader-red'),
+        name: document.getElementById('leader-red-name'),
+        value: document.getElementById('leader-red-value'),
+      },
+      blue: {
+        card: document.getElementById('leader-blue'),
+        name: document.getElementById('leader-blue-name'),
+        value: document.getElementById('leader-blue-value'),
+      }
     };
-    const TEAM_LABEL = { red: 'Red', blue: 'Blue' };
     const leaderboardState = { red: null, blue: null };
     const instructionLikeEl = document.getElementById('instruction-like');
     let likeInstructionThreshold = 25;
@@ -522,21 +734,22 @@
       }
     }
 
-    function formatLeader(team, entry) {
-      const label = TEAM_LABEL[team] || team;
-      if (!entry || !entry.user) return `${label} MVP: —`;
-      const value = entry.value != null ? `${entry.value}💎` : '';
-      return value ? `${label} MVP: ${entry.user} (${value})` : `${label} MVP: ${entry.user}`;
+    function renderLeaderboardEntry(team, entry) {
+      leaderboardState[team] = entry;
+      const display = leaderDisplays[team];
+      if (!display) return;
+      const { card, name, value } = display;
+      const hasEntry = entry && entry.user;
+      if (card) card.dataset.empty = hasEntry ? 'false' : 'true';
+      if (name) name.textContent = hasEntry ? entry.user : '—';
+      if (value) value.textContent = hasEntry && entry.value != null ? `${entry.value}💎` : '';
     }
 
     function updateLeaderboard(snapshot) {
       if (!snapshot || typeof snapshot !== 'object') return;
-      for (const team of Object.keys(leaderLabels)) {
-        const el = leaderLabels[team];
-        if (!el) continue;
+      for (const team of Object.keys(leaderDisplays)) {
         const entry = snapshot[team] ?? null;
-        leaderboardState[team] = entry;
-        el.textContent = formatLeader(team, entry);
+        renderLeaderboardEntry(team, entry);
       }
     }
 
@@ -873,10 +1086,15 @@
       const { redPct, bluePct, redFrac, blueFrac } = computeScore();
       const redBar = document.getElementById('score-red');
       const blueBar = document.getElementById('score-blue');
-      // Use fractions for exact fill, but keep text as integers
-      redBar.style.width = `${(redFrac * 100).toFixed(2)}%`;
-      blueBar.style.width = `${(blueFrac * 100).toFixed(2)}%`;
-      document.getElementById('score-text').textContent = `Red ${redPct}% — Blue ${bluePct}%  |  Type: ${currentBallType}`;
+      if (redBar) redBar.style.width = `${(redFrac * 100).toFixed(2)}%`;
+      if (blueBar) blueBar.style.width = `${(blueFrac * 100).toFixed(2)}%`;
+      const scoreboard = document.getElementById('scoreboard');
+      if (scoreboard) {
+        let leading = 'tie';
+        if (redPct > bluePct) leading = 'red';
+        else if (bluePct > redPct) leading = 'blue';
+        scoreboard.dataset.leading = leading;
+      }
     }
 
     // Main loop
