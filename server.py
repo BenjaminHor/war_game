@@ -323,7 +323,7 @@ async def on_gift(event: GiftEvent) -> None:
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
     client.logger.info(
-        "%sx %s %s(team=%s, ball=%s, diamonds=%s, total=%s)",
+        "%sx %s %s(team=%s, ball=%s, diamonds=%s, total=%s, $%.2f)",
         spawn_count,
         gift_name,
         user_label,
@@ -331,6 +331,7 @@ async def on_gift(event: GiftEvent) -> None:
         ball_type,
         diamond_value,
         running_total,
+        running_total / 70,
     )
 
 
