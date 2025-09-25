@@ -391,6 +391,7 @@
       [TEAM.BLUE]: '#3d8bff',
       [TEAM.NEUTRAL]: '#3b3f62'
     };
+    let teamFillStyles = {};
 
     // Ball presets (small/medium/big)
     const BALL_TYPES = {
@@ -435,19 +436,38 @@
       const c3 = c1 + 1;
       return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
     }
-    function mixColor(hexA, hexB, t) {
-      const a = parseInt(hexA.slice(1), 16);
-      const b = parseInt(hexB.slice(1), 16);
-      const ar = (a >> 16) & 0xff, ag = (a >> 8) & 0xff, ab = a & 0xff;
-      const br = (b >> 16) & 0xff, bg = (b >> 8) & 0xff, bb = b & 0xff;
-      const r = Math.round(lerp(ar, br, t));
-      const g = Math.round(lerp(ag, bg, t));
-      const bl = Math.round(lerp(ab, bb, t));
-      return `rgb(${r},${g},${bl})`;
-    }
     function hexToRgb(hex) {
       const v = parseInt(hex.slice(1), 16);
       return { r: (v >> 16) & 255, g: (v >> 8) & 255, b: v & 255 };
+    }
+
+    function createTeamFillStyles() {
+      const redGrad = ctx.createLinearGradient(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      redGrad.addColorStop(0, 'rgba(255,82,122,1)');
+      redGrad.addColorStop(0.42, 'rgba(255,46,92,1)');
+      redGrad.addColorStop(1, 'rgba(198,0,46,1)');
+
+      const blueGrad = ctx.createLinearGradient(CANVAS_WIDTH, 0, 0, CANVAS_HEIGHT);
+      blueGrad.addColorStop(0, 'rgba(122,176,255,1)');
+      blueGrad.addColorStop(0.45, 'rgba(74,124,255,1)');
+      blueGrad.addColorStop(1, 'rgba(22,78,240,1)');
+
+      const neutralGrad = ctx.createRadialGradient(
+        CANVAS_WIDTH * 0.5,
+        CANVAS_HEIGHT * 0.5,
+        Math.max(CANVAS_WIDTH, CANVAS_HEIGHT) * 0.05,
+        CANVAS_WIDTH * 0.5,
+        CANVAS_HEIGHT * 0.5,
+        Math.hypot(CANVAS_WIDTH, CANVAS_HEIGHT) * 0.6
+      );
+      neutralGrad.addColorStop(0, 'rgba(64,66,108,1)');
+      neutralGrad.addColorStop(1, 'rgba(26,28,54,1)');
+
+      teamFillStyles = {
+        [TEAM.RED]: redGrad,
+        [TEAM.BLUE]: blueGrad,
+        [TEAM.NEUTRAL]: neutralGrad,
+      };
     }
 
     function spawnTileParticles(row, col, team, span = 1) {
@@ -591,6 +611,7 @@
       CANVAS_HEIGHT = GRID_ROWS * CELL_SIZE;
       canvas.width = CANVAS_WIDTH;
       canvas.height = CANVAS_HEIGHT;
+      createTeamFillStyles();
       resetLeaderboardDisplay();
       grid = Array.from({ length: GRID_ROWS }, (_, r) =>
         Array.from({ length: GRID_COLS }, (_, c) => (c < GRID_COLS / 2 ? TEAM.RED : TEAM.BLUE))
@@ -883,11 +904,18 @@
 
       for (let r = 0; r < GRID_ROWS; r++) {
         for (let c = 0; c < GRID_COLS; c++) {
-          const base = TEAM_COLOR[grid[r][c]];
-          const f = flash[r][c];
-          const color = f > 0 ? mixColor(base, '#ffffff', 0.6 * f) : base;
-          ctx.fillStyle = color;
-          ctx.fillRect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+          const team = grid[r][c];
+          const fill = teamFillStyles[team];
+          ctx.fillStyle = fill || TEAM_COLOR[team] || '#121528';
+          const x = c * CELL_SIZE;
+          const y = r * CELL_SIZE;
+          ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+
+          const glow = flash[r][c];
+          if (glow > 0) {
+            ctx.fillStyle = `rgba(255,255,255,${0.55 * glow})`;
+            ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+          }
         }
       }
 
