@@ -45,7 +45,7 @@ const TEAM_IMPACT_COLOR = {
 // Tile durability configuration
 const TILE_MIN_HEALTH = 1;
 const TILE_EDGE_MAX_HEALTH = 4;
-const TILE_DARKEN_AMOUNT = 0.25; // additional darkness applied to the strongest tiles
+const TILE_DARKEN_AMOUNT = 0.35; // additional darkness applied to the strongest tiles
 
 const SHOCKWAVE_BASE_LIFE = 250;
 const WIN_BANNER_DURATION_MS = 10000;
