@@ -39,7 +39,7 @@ STREAK_COUNTS: Dict[Tuple[str, str], int] = {}
 TEAM_TOTALS: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
 LIKE_PROGRESS: Dict[str, int] = defaultdict(int)
 LIKE_LAST_TOTAL: Dict[str, int] = defaultdict(int)
-LIKE_THRESHOLD = max(1, int(os.getenv("LIKE_THRESHOLD", "25")))
+LIKE_THRESHOLD = max(1, int(os.getenv("LIKE_THRESHOLD", "20")))
 
 
 LIKE_REWARD_BALLTYPE = _env_lower(
@@ -67,9 +67,9 @@ def _team_for_user(user: str) -> str:
 
 
 def _ball_type_for_diamonds(value: int, fallback: str = "small") -> str:
-    if value >= 500:
+    if value >= 499:
         return "big"
-    if value >= 100:
+    if value >= 99:
         return "medium"
     if value >= 1:
         return "small"

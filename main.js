@@ -6,21 +6,18 @@ let CANVAS_WIDTH = GRID_COLS * CELL_SIZE;
 let CANVAS_HEIGHT = GRID_ROWS * CELL_SIZE;
 
 // Teams
-const TEAM = { RED: 1, BLUE: -1, NEUTRAL: 0 };
+const TEAM = { RED: 1, BLUE: -1};
 const TEAM_COLOR = {
   [TEAM.RED]: '#ff3d3d',
   [TEAM.BLUE]: '#3d8bff',
-  [TEAM.NEUTRAL]: '#3b3f62'
 };
 const TEAM_PULSE_COLOR = {
   [TEAM.RED]: 'rgba(255,120,160,1)',
   [TEAM.BLUE]: 'rgba(120,170,255,1)',
-  [TEAM.NEUTRAL]: 'rgba(90,94,138,1)'
 };
 const TEAM_SHOCK_COLOR = {
   [TEAM.RED]: 'rgba(255,160,200,1)',
   [TEAM.BLUE]: 'rgba(150,190,255,1)',
-  [TEAM.NEUTRAL]: 'rgba(120,124,168,1)'
 };
 const TEAM_GLYPH = {
   [TEAM.RED]: '🟥',
@@ -43,10 +40,10 @@ function formatBallSummary(type, count) {
 const TEAM_IMPACT_COLOR = {
   [TEAM.RED]: 'rgba(255,110,140,1)',
   [TEAM.BLUE]: 'rgba(120,170,255,1)',
-  [TEAM.NEUTRAL]: 'rgba(120,120,168,1)'
 };
 
 const SHOCKWAVE_BASE_LIFE = 250;
+const WIN_BANNER_DURATION_MS = 10000;
 
 // Ball presets (small/medium/big)
 const BALL_TYPES = {
@@ -145,6 +142,8 @@ const impactWarps = [];
 const backgroundParticles = [];
 let paused = false;
 let winner = null; // TEAM.RED or TEAM.BLUE when someone wins
+let winResetTimeoutId = null;
+let suppressBridgeEvents = false;
 let lastUpdateTime = performance.now();
 let lastScoreSnapshot = null;
 
@@ -424,6 +423,8 @@ function spawnBall(team, type = currentBallType) {
 }
 
 function initGrid(rows, cols) {
+  cancelWinResetTimer();
+  suppressBridgeEvents = false;
   GRID_ROWS = Math.max(5, Math.min(100, Math.floor(rows)) || 20);
   GRID_COLS = Math.max(5, Math.min(100, Math.floor(cols)) || 20);
   CANVAS_WIDTH = GRID_COLS * CELL_SIZE;
@@ -492,6 +493,22 @@ function updateInstructions() {
 }
 updateInstructions();
 
+function cancelWinResetTimer() {
+  if (winResetTimeoutId != null) {
+    clearTimeout(winResetTimeoutId);
+    winResetTimeoutId = null;
+  }
+}
+
+function restartAfterWin() {
+  winResetTimeoutId = null;
+  if (!winner) return;
+  initGrid(GRID_ROWS, GRID_COLS);
+  setBanner('');
+  updatePauseButton();
+  resetBridgeStats();
+}
+
 function setBanner(text, team = null) {
   if (!banner) return;
   if (!text) {
@@ -554,6 +571,10 @@ modalApply.addEventListener('click', applySettings);
 modalCancel.addEventListener('click', closeSettings);
 
 async function pollBridge() {
+  if (winner || suppressBridgeEvents) {
+    setTimeout(pollBridge, bridgeOnline ? 120 : 800);
+    return;
+  }
   try {
     const res = await fetch(`${BRIDGE_ENDPOINT}?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Bridge HTTP ${res.status}`);
@@ -644,6 +665,7 @@ function drawImpactWarps() {
 function handleBridgeMessage(msg) {
   if (!msg || typeof msg !== 'object') return;
   if (msg.type === 'heartbeat') return;
+  if (winner || suppressBridgeEvents) return;
 
   if (msg.type === 'spawn') {
     const teamName = (msg.team || '').toLowerCase();
@@ -710,6 +732,25 @@ async function resetBridgeStats() {
     await fetch(BRIDGE_RESET_ENDPOINT, { method: 'POST', cache: 'no-store' });
   } catch (err) {
     if (bridgeOnline) console.warn('Failed to reset bridge stats:', err);
+  }
+}
+
+function startWinSequence(team) {
+  suppressBridgeEvents = true;
+  winner = team;
+  paused = true;
+  const glyph = formatTeamLabel(team);
+  const teamName = team === TEAM.RED ? 'Red Team' : 'Blue Team';
+  const seconds = Math.round(WIN_BANNER_DURATION_MS / 1000);
+  const restartLine = seconds > 0 ? `Restarting in ${seconds}s…` : 'Restarting…';
+  const message = `${glyph ? `${glyph} ` : ''}${teamName} Wins!\n${restartLine}`;
+  setBanner(message, team);
+  updatePauseButton();
+  cancelWinResetTimer();
+  if (WIN_BANNER_DURATION_MS > 0) {
+    winResetTimeoutId = setTimeout(restartAfterWin, WIN_BANNER_DURATION_MS);
+  } else {
+    restartAfterWin();
   }
 }
 
@@ -1100,10 +1141,7 @@ function frame() {
   if (!winner) {
     const w = checkWin();
     if (w) {
-      winner = w;
-      paused = true;
-      setBanner(winner === TEAM.RED ? 'Red Wins!' : 'Blue Wins!', winner);
-      updatePauseButton();
+      startWinSequence(w);
     }
   }
   drawGrid();
