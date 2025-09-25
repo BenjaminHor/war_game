@@ -59,7 +59,7 @@
     .title-banner {
       padding: 18px clamp(30px, 8vw, 64px);
       border-radius: 999px;
-      background: linear-gradient(120deg, #7f5dff, #ff66c4 36%, #ffa640 72%);
+      background: linear-gradient(120deg, #3b80ff, #7f5dff 35%, #ff3d3d 70%, #ff6b6b);
       color: #0c0f1f;
       text-transform: uppercase;
       text-align: center;
@@ -67,19 +67,25 @@
       pointer-events: none;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 8px;
       align-items: center;
+      position: relative;
     }
     .title-banner-main {
-      font-size: clamp(32px, 4vw, 56px);
+      font-family: 'Orbitron', 'Rajdhani', 'Montserrat', 'Inter', sans-serif;
+      font-size: clamp(34px, 4.2vw, 60px);
       font-weight: 900;
-      letter-spacing: 0.24em;
+      letter-spacing: 0.28em;
+      color: #0b0d1f;
+      text-shadow: 0 6px 18px rgba(8, 12, 36, 0.55);
     }
     .title-banner-sub {
-      font-size: clamp(11px, 1.4vw, 15px);
-      letter-spacing: 0.36em;
+      font-family: 'Rajdhani', 'Montserrat', 'Inter', sans-serif;
+      font-size: clamp(12px, 1.5vw, 16px);
+      letter-spacing: 0.4em;
       font-weight: 600;
-      opacity: 0.95;
+      opacity: 0.9;
+      text-transform: uppercase;
     }
     .score {
       width: 100%;
@@ -109,19 +115,29 @@
     }
     .scoreboard {
       width: min(90vw, 960px);
-      background: radial-gradient(circle at 20% 10%, rgba(52,56,92,0.75), transparent 70%),
-                  linear-gradient(160deg, rgba(18,22,44,0.95), rgba(10,13,26,0.9));
+      background: radial-gradient(circle at 18% 12%, rgba(60,64,110,0.75), transparent 70%),
+                  radial-gradient(circle at 82% 18%, rgba(44,80,130,0.65), transparent 75%),
+                  linear-gradient(170deg, rgba(16,20,40,0.92), rgba(9,12,26,0.9));
       border-radius: 24px;
-      padding: 26px clamp(20px, 4vw, 38px);
-      box-shadow: 0 26px 60px rgba(6, 9, 20, 0.78), inset 0 0 0 1px rgba(255,255,255,0.07);
+      padding: 28px clamp(20px, 4vw, 38px);
+      box-shadow: 0 30px 64px rgba(6, 9, 20, 0.78), inset 0 0 0 1px rgba(255,255,255,0.08);
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 24px;
       pointer-events: none;
       position: relative;
       overflow: hidden;
     }
-    #scoreboard::after {
+    .scoreboard::before {
+      content: '';
+      position: absolute;
+      inset: -14%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.05), rgba(255,255,255,0));
+      opacity: 0.8;
+      animation: scoreboardGlow 12s ease-in-out infinite;
+    }
+    .scoreboard::after {
       content: '';
       position: absolute;
       inset: 0;
@@ -129,15 +145,16 @@
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.35s ease;
+      mix-blend-mode: screen;
     }
     #scoreboard[data-leading="red"]::after {
-      background: radial-gradient(circle at 14% 48%, rgba(255,90,110,0.28), transparent 60%),
-                  radial-gradient(circle at 86% 52%, rgba(255,255,255,0.12), transparent 68%);
+      background: radial-gradient(circle at 18% 52%, rgba(255,90,110,0.32), transparent 58%),
+                  radial-gradient(circle at 86% 48%, rgba(255,255,255,0.16), transparent 68%);
       opacity: 1;
     }
     #scoreboard[data-leading="blue"]::after {
-      background: radial-gradient(circle at 86% 48%, rgba(102,155,255,0.28), transparent 60%),
-                  radial-gradient(circle at 14% 52%, rgba(255,255,255,0.12), transparent 68%);
+      background: radial-gradient(circle at 82% 48%, rgba(102,155,255,0.32), transparent 58%),
+                  radial-gradient(circle at 14% 52%, rgba(255,255,255,0.16), transparent 68%);
       opacity: 1;
     }
     .scoreboard-track {
@@ -145,17 +162,31 @@
       grid-template-columns: auto 1fr auto;
       gap: 18px;
       align-items: center;
+      position: relative;
+    }
+    .scoreboard-track::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: -18px;
+      transform: translateX(-50%);
+      width: clamp(120px, 28vw, 320px);
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(120,180,255,0.35), rgba(255,120,160,0.35));
+      box-shadow: 0 0 18px rgba(120,180,255,0.25), 0 0 18px rgba(255,120,160,0.25);
     }
     .score-badge {
       font-size: 11px;
-      letter-spacing: 0.18em;
+      letter-spacing: 0.22em;
       text-transform: uppercase;
-      font-weight: 700;
-      padding: 6px 14px;
+      font-weight: 720;
+      padding: 7px 16px;
       border-radius: 999px;
       border: 1px solid transparent;
       background: rgba(255,255,255,0.08);
-      opacity: 0.75;
+      opacity: 0.8;
+      transform: perspective(400px) translateZ(0) rotateX(0deg);
       transition: transform 0.25s ease, opacity 0.25s ease, box-shadow 0.25s ease;
     }
     .score-badge-red {
@@ -171,8 +202,13 @@
     #scoreboard[data-leading="red"] .score-badge-red,
     #scoreboard[data-leading="blue"] .score-badge-blue {
       opacity: 1;
-      transform: translateY(-2px) scale(1.04);
-      box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+      transform: translateY(-3px) scale(1.06) perspective(400px) rotateX(6deg);
+      box-shadow: 0 14px 32px rgba(0,0,0,0.32);
+    }
+    #scoreboard[data-leading="red"] .score-badge-blue,
+    #scoreboard[data-leading="blue"] .score-badge-red {
+      opacity: 0.65;
+      transform: translateY(0) scale(0.97);
     }
     .mvp-strip {
       display: flex;
@@ -435,6 +471,7 @@
     const particles = [];
     const shockwaves = [];
     const impactWarps = [];
+    const backgroundParticles = [];
     let paused = false;
     let winner = null; // TEAM.RED or TEAM.BLUE when someone wins
     let lastUpdateTime = performance.now();
@@ -584,6 +621,42 @@
       }
       if (particles.length > MAX_PARTICLES) {
         particles.splice(0, particles.length - MAX_PARTICLES);
+      }
+    }
+
+    function initBackgroundParticles(count = 160) {
+      backgroundParticles.length = 0;
+      for (let i = 0; i < count; i++) {
+        backgroundParticles.push({
+          x: Math.random() * CANVAS_WIDTH,
+          y: Math.random() * CANVAS_HEIGHT,
+          baseX: Math.random() * CANVAS_WIDTH,
+          baseY: Math.random() * CANVAS_HEIGHT,
+          vx: randRange(-12, 12),
+          vy: randRange(-6, 6),
+          size: randRange(1.2, 2.4),
+          alpha: randRange(0.05, 0.18),
+          hueShift: randRange(-18, 18),
+          drift: randRange(0.4, 1.2),
+          teamBias: Math.random() > 0.5 ? TEAM.RED : TEAM.BLUE,
+          noiseSeed: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+
+    function updateBackgroundParticles(dt) {
+      const time = performance.now() * 0.0012;
+      for (const p of backgroundParticles) {
+        const wave = Math.sin(time + p.noiseSeed) * 0.4 + Math.sin(time * 1.8 + p.noiseSeed * 1.3) * 0.3;
+        p.x += (p.vx + wave * 8) * dt;
+        p.y += (p.vy + wave * 4) * dt;
+        p.x += (p.baseX - p.x) * dt * 0.04;
+        p.y += (p.baseY - p.y) * dt * 0.04;
+
+        if (p.x < -40) p.x = CANVAS_WIDTH + 40;
+        else if (p.x > CANVAS_WIDTH + 40) p.x = -40;
+        if (p.y < -40) p.y = CANVAS_HEIGHT + 40;
+        else if (p.y > CANVAS_HEIGHT + 40) p.y = -40;
       }
     }
 
@@ -791,6 +864,24 @@
       }
     }
 
+    function drawBackgroundParticles() {
+      if (backgroundParticles.length === 0) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const time = performance.now() * 0.0026;
+      for (const p of backgroundParticles) {
+        const pulse = 0.5 + 0.5 * Math.sin(time + p.noiseSeed * 2.2);
+        const teamColor = TEAM_IMPACT_COLOR[p.teamBias] || 'rgba(120,160,255,1)';
+        ctx.globalAlpha = clamp(p.alpha * (0.6 + pulse * 0.8), 0, 0.35);
+        ctx.fillStyle = teamColor;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * (0.8 + pulse * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
     function drawShockwaves() {
       if (shockwaves.length === 0) return;
       ctx.save();
@@ -995,6 +1086,7 @@
       updateParticles(dt);
       updateShockwaves(dt);
       updateImpactWarps(dt);
+      updateBackgroundParticles(dt);
     }
 
     function flipCell(r, c, team, size = 1) {
@@ -1286,6 +1378,7 @@
         }
       }
       drawGrid();
+      drawBackgroundParticles();
       drawImpactWarps();
       drawShockwaves();
       drawParticles();
@@ -1295,6 +1388,7 @@
     }
     // Initialize and start
     initGrid(GRID_ROWS, GRID_COLS);
+    initBackgroundParticles();
     updatePauseButton();
     pollBridge();
     requestAnimationFrame(frame);
