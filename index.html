@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bouncing Ball Territory War — Proof of Concept</title>
+  <title>Clout Clash — Bounce · Brag · Repeat</title>
   <style>
     html, body {
       margin: 0;
@@ -43,35 +43,51 @@
     .row { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
     .hud-pill-row { justify-content: center; }
     .pill {
-      padding: 6px 14px;
-      background: rgba(255,255,255,0.06);
+      padding: 6px 16px;
+      background: linear-gradient(135deg, rgba(127,93,255,0.32), rgba(255,102,196,0.24));
       border-radius: 999px;
       font-size: 11px;
-      letter-spacing: 0.05em;
-      font-weight: 600;
-    }
-    .pill-title {
-      background: linear-gradient(90deg, rgba(255,255,255,0.22), rgba(255,255,255,0.08));
-      color: #0c0f1e;
-      text-shadow: none;
+      letter-spacing: 0.06em;
+      font-weight: 650;
       text-transform: uppercase;
-      letter-spacing: 0.18em;
+      box-shadow: 0 12px 28px rgba(18, 16, 46, 0.55), inset 0 0 0 1px rgba(255,255,255,0.12);
     }
-    #grid-size-pill, #ball-type-pill {
+    #grid-size-pill {
       font-size: 12px;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.12em;
     }
-    #ball-type-pill {
-      background: linear-gradient(90deg, rgba(96,144,255,0.28), rgba(255,96,120,0.28));
-      box-shadow: 0 10px 26px rgba(33,112,255,0.25);
+    .title-banner {
+      padding: 18px clamp(30px, 8vw, 64px);
+      border-radius: 999px;
+      background: linear-gradient(120deg, #7f5dff, #ff66c4 36%, #ffa640 72%);
+      color: #0c0f1f;
+      text-transform: uppercase;
+      text-align: center;
+      box-shadow: 0 30px 70px rgba(9, 14, 34, 0.75), inset 0 0 0 1px rgba(255,255,255,0.35);
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      align-items: center;
+    }
+    .title-banner-main {
+      font-size: clamp(32px, 4vw, 56px);
+      font-weight: 900;
+      letter-spacing: 0.24em;
+    }
+    .title-banner-sub {
+      font-size: clamp(11px, 1.4vw, 15px);
+      letter-spacing: 0.36em;
+      font-weight: 600;
+      opacity: 0.95;
     }
     .score {
       width: 100%;
-      height: 14px;
-      background: rgba(255,255,255,0.05);
+      height: 16px;
+      background: rgba(255,255,255,0.08);
       border-radius: 999px;
       overflow: hidden;
-      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07), 0 14px 38px rgba(5,8,18,0.55);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.09), 0 18px 44px rgba(6, 10, 24, 0.65);
       position: relative; /* allow absolute bars */
     }
     .score-bar {
@@ -84,22 +100,23 @@
     #score-red { left: 0; }
     #score-blue { right: 0; }
     .score-red {
-      background: linear-gradient(90deg, rgba(255,98,98,0.95), rgba(255,32,32,0.92));
-      box-shadow: 0 0 20px rgba(255,70,70,0.35);
+      background: linear-gradient(90deg, rgba(255,108,108,0.96), rgba(255,55,86,0.95));
+      box-shadow: 0 0 28px rgba(255,70,112,0.48);
     }
     .score-blue {
-      background: linear-gradient(90deg, rgba(97,166,255,0.95), rgba(33,112,255,0.92));
-      box-shadow: 0 0 20px rgba(81,145,255,0.35);
+      background: linear-gradient(90deg, rgba(115,178,255,0.96), rgba(80,124,255,0.95));
+      box-shadow: 0 0 28px rgba(88,148,255,0.48);
     }
     .scoreboard {
       width: min(90vw, 960px);
-      background: rgba(17, 21, 38, 0.9);
-      border-radius: 20px;
-      padding: 22px 24px;
-      box-shadow: 0 20px 55px rgba(5, 8, 16, 0.65), inset 0 0 0 1px rgba(255,255,255,0.06);
+      background: radial-gradient(circle at 20% 10%, rgba(52,56,92,0.75), transparent 70%),
+                  linear-gradient(160deg, rgba(18,22,44,0.95), rgba(10,13,26,0.9));
+      border-radius: 24px;
+      padding: 26px clamp(20px, 4vw, 38px);
+      box-shadow: 0 26px 60px rgba(6, 9, 20, 0.78), inset 0 0 0 1px rgba(255,255,255,0.07);
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 20px;
       pointer-events: none;
       position: relative;
       overflow: hidden;
@@ -114,11 +131,13 @@
       transition: opacity 0.35s ease;
     }
     #scoreboard[data-leading="red"]::after {
-      background: radial-gradient(circle at 12% 50%, rgba(255,70,70,0.22), transparent 60%);
+      background: radial-gradient(circle at 14% 48%, rgba(255,90,110,0.28), transparent 60%),
+                  radial-gradient(circle at 86% 52%, rgba(255,255,255,0.12), transparent 68%);
       opacity: 1;
     }
     #scoreboard[data-leading="blue"]::after {
-      background: radial-gradient(circle at 88% 50%, rgba(81,145,255,0.22), transparent 60%);
+      background: radial-gradient(circle at 86% 48%, rgba(102,155,255,0.28), transparent 60%),
+                  radial-gradient(circle at 14% 52%, rgba(255,255,255,0.12), transparent 68%);
       opacity: 1;
     }
     .scoreboard-track {
@@ -129,31 +148,31 @@
     }
     .score-badge {
       font-size: 11px;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.18em;
       text-transform: uppercase;
-      font-weight: 650;
-      padding: 6px 12px;
+      font-weight: 700;
+      padding: 6px 14px;
       border-radius: 999px;
       border: 1px solid transparent;
-      background: rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.08);
       opacity: 0.75;
-      transition: transform 0.25s ease, opacity 0.25s ease;
+      transition: transform 0.25s ease, opacity 0.25s ease, box-shadow 0.25s ease;
     }
     .score-badge-red {
-      color: #ff8c8c;
-      background: rgba(255,70,70,0.14);
-      border-color: rgba(255,70,70,0.32);
+      color: #ffc1c8;
+      background: linear-gradient(135deg, rgba(255,88,110,0.22), rgba(255,58,72,0.18));
+      border-color: rgba(255,98,120,0.38);
     }
     .score-badge-blue {
-      color: #7fb1ff;
-      background: rgba(70,130,255,0.14);
-      border-color: rgba(70,130,255,0.32);
+      color: #b6ccff;
+      background: linear-gradient(135deg, rgba(92,136,255,0.22), rgba(70,110,255,0.18));
+      border-color: rgba(92,142,255,0.38);
     }
     #scoreboard[data-leading="red"] .score-badge-red,
     #scoreboard[data-leading="blue"] .score-badge-blue {
       opacity: 1;
-      transform: translateY(-2px);
-      box-shadow: 0 10px 24px rgba(0,0,0,0.35);
+      transform: translateY(-2px) scale(1.04);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.35);
     }
     .mvp-strip {
       display: flex;
@@ -163,11 +182,11 @@
     }
     .mvp-card {
       position: relative;
-      padding: 18px 22px;
-      border-radius: 18px;
-      background: rgba(10, 13, 26, 0.85);
-      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04), 0 16px 38px rgba(5, 8, 16, 0.55);
-      min-width: 220px;
+      padding: 20px 24px;
+      border-radius: 20px;
+      background: linear-gradient(165deg, rgba(18,21,40,0.92), rgba(10,12,26,0.88));
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05), 0 20px 48px rgba(6, 8, 20, 0.65);
+      min-width: 230px;
       text-align: left;
       overflow: hidden;
     }
@@ -176,8 +195,8 @@
       position: absolute;
       inset: -2px;
       border-radius: inherit;
-      background: linear-gradient(135deg, rgba(255,255,255,0.18), rgba(255,255,255,0));
-      opacity: 0.25;
+      background: linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0));
+      opacity: 0.28;
       pointer-events: none;
     }
     .mvp-card-label {
@@ -207,27 +226,27 @@
       display: none;
     }
     .mvp-red::before {
-      background: linear-gradient(135deg, rgba(255,96,96,0.4), rgba(255,96,96,0));
+      background: linear-gradient(140deg, rgba(255,120,140,0.55), rgba(255,120,140,0));
     }
     .mvp-blue::before {
-      background: linear-gradient(135deg, rgba(96,144,255,0.4), rgba(96,144,255,0));
+      background: linear-gradient(140deg, rgba(120,160,255,0.55), rgba(120,160,255,0));
     }
-    .mvp-red .mvp-card-name { color: #ffb5bc; }
-    .mvp-blue .mvp-card-name { color: #a6c8ff; }
-    .mvp-red .mvp-card-value { color: #ff8f9a; }
-    .mvp-blue .mvp-card-value { color: #8db6ff; }
+    .mvp-red .mvp-card-name { color: #ffc6ce; }
+    .mvp-blue .mvp-card-name { color: #bfd4ff; }
+    .mvp-red .mvp-card-value { color: #ff9fb0; }
+    .mvp-blue .mvp-card-value { color: #9fc1ff; }
     .instructions {
       position: absolute;
       bottom: 0;
       right: 0;
       width: min(300px, 30vw);
-      background: rgba(12, 14, 26, 0.88);
-      border-radius: 16px 0 0 0;
+      background: linear-gradient(165deg, rgba(16,18,32,0.92), rgba(8,10,22,0.88));
+      border-radius: 18px 0 0 0;
       padding: 0;
-      box-shadow: 0 12px 36px rgba(0,0,0,0.42), inset 0 0 0 1px rgba(255,255,255,0.06);
+      box-shadow: 0 18px 44px rgba(6,8,20,0.6), inset 0 0 0 1px rgba(255,255,255,0.05);
       font-size: 13px;
       line-height: 1.55;
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
       pointer-events: none;
     }
     .instructions-title {
@@ -237,11 +256,18 @@
       letter-spacing: 0.05em;
       text-transform: uppercase;
       font-size: 12px;
-      opacity: 0.9;
+      opacity: 1;
       text-align: center;
+      background: linear-gradient(120deg, #ff84c7, #7f9dff 60%, #ffd27d);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
     .instructions-list { margin: 0; padding: 0 18px 18px 34px; }
-    .instructions-list li { margin-bottom: 8px; }
+    .instructions-list li {
+      margin-bottom: 8px;
+      color: rgba(215,220,255,0.92);
+    }
     .instructions-list li:last-child { margin-bottom: 0; }
     .footer {
       position: absolute;
@@ -280,10 +306,12 @@
     <div class="wrap">
       <div class="main-stack">
         <div class="hud">
+          <div class="title-banner">
+            <span class="title-banner-main">Clout Clash</span>
+            <span class="title-banner-sub">Bounce · Brag · Repeat</span>
+          </div>
           <div class="row hud-pill-row">
-            <div class="pill pill-title">Bouncing Ball Territory War — POC</div>
             <div class="pill" id="grid-size-pill">Grid: 20×20</div>
-            <div class="pill" id="ball-type-pill">Drop Type: Small</div>
           </div>
         </div>
         <canvas id="game" width="800" height="800"></canvas>
@@ -351,7 +379,7 @@
   <script>
     // Configuration
     const CELL_SIZE = 40; // pixels per grid cell; canvas grows as rows/cols increase
-    let GRID_COLS = 20;
+    let GRID_COLS = 30;
     let GRID_ROWS = 20;
     let CANVAS_WIDTH = GRID_COLS * CELL_SIZE;
     let CANVAS_HEIGHT = GRID_ROWS * CELL_SIZE;
@@ -374,30 +402,11 @@
     const BALL_SPAWN_FLASH_MS = 900;
     const PARTICLE_BASE_SPEED = 150;
     let currentBallType = 'small';
-    const BALL_TYPE_LABEL = {
-      small: 'Small',
-      medium: 'Medium',
-      big: 'Big'
-    };
-
-    function updateBallTypePill() {
-      const pill = document.getElementById('ball-type-pill');
-      if (!pill) return;
-      const label = BALL_TYPE_LABEL[currentBallType] || currentBallType;
-      pill.textContent = `Drop Type: ${label}`;
-    }
-
-    function setCurrentBallType(type) {
-      if (!BALL_TYPES[type]) return;
-      currentBallType = type;
-      updateBallTypePill();
-    }
 
     // Canvas setup
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    updateBallTypePill();
 
     // Grid state: 2D array of TEAM values
     let grid;
@@ -606,11 +615,11 @@
       } else if (e.key === 'b' || e.key === 'B') {
         if (!paused && !winner) spawnBall(TEAM.BLUE);
       } else if (e.key === '1') {
-        setCurrentBallType('small');
+        currentBallType = 'small';
       } else if (e.key === '2') {
-        setCurrentBallType('medium');
+        currentBallType = 'medium';
       } else if (e.key === '3') {
-        setCurrentBallType('big');
+        currentBallType = 'big';
       }
     });
 
