@@ -10,7 +10,7 @@ import random
 
 from TikTokLive.client.client import TikTokLiveClient
 from TikTokLive.client.logger import LogLevel
-from TikTokLive.events import ConnectEvent, GiftEvent, LikeEvent
+from TikTokLive.events import ConnectEvent, GiftEvent, LikeEvent, CommentEvent
 
 
 def _env_lower(name: str, fallback: str) -> str:
@@ -166,7 +166,7 @@ def start_bridge_server(host: str = "127.0.0.1", port: int = 9000) -> None:
 
 
 client: TikTokLiveClient = TikTokLiveClient(
-    unique_id="@lhmazrpi"
+    unique_id="@sanddigger"
 )
 
 
@@ -360,6 +360,49 @@ async def on_like(event: LikeEvent) -> None:
     #     LIKE_REWARD_BALLTYPE,
     #     remainder,
     # )
+
+
+@client.on(CommentEvent)
+async def on_comment(event: CommentEvent) -> None:
+    raw_comment = getattr(event, "comment", None)
+    message = (raw_comment or "").strip()
+    if message not in {"1", "2"}:
+        return
+
+    raw_user_id = event.user.unique_id or getattr(event.user, "user_id", "")
+    user_id = str(raw_user_id) if raw_user_id is not None else ""
+    user_id = user_id.strip()
+    nickname = (getattr(event.user, "nickname", "") or "").strip()
+    user_label = user_id or nickname or "anonymous"
+    assignment_key = user_id or user_label
+    normalized_key = _normalize_user_id(assignment_key)
+
+    if not normalized_key:
+        return
+
+    target_team = "red" if message == "1" else "blue"
+    previous_team = USER_TEAMS.get(normalized_key)
+
+    if previous_team == target_team:
+        return
+
+    USER_TEAMS[normalized_key] = target_team
+
+    payload = {
+        "type": "team-switch",
+        "team": target_team,
+        "user": user_label,
+        "previousTeam": previous_team,
+        "source": "chat",
+    }
+
+    EVENT_QUEUE.put_nowait(json.dumps(payload))
+    client.logger.info(
+        "Team switch → %s to %s (prev=%s)",
+        user_label,
+        target_team,
+        previous_team,
+    )
 
 if __name__ == "__main__":
     # Enable debug info
