@@ -41,6 +41,7 @@
       pointer-events: none;
       user-select: none;
       text-align: center;
+      width: min(92vw, 960px);
     }
     .arena {
       position: relative;
@@ -98,22 +99,6 @@
     .arena-frame[data-leading="tie"] { --arena-glow: rgba(128,150,255,0.24); }
     .arena-frame[data-leading="red"] { --arena-glow: rgba(255,96,140,0.28); }
     .arena-frame[data-leading="blue"] { --arena-glow: rgba(120,170,255,0.28); }
-    .row { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
-    .hud-pill-row { justify-content: center; }
-    .pill {
-      padding: 6px 16px;
-      background: linear-gradient(135deg, rgba(127,93,255,0.32), rgba(255,102,196,0.24));
-      border-radius: 999px;
-      font-size: 11px;
-      letter-spacing: 0.06em;
-      font-weight: 650;
-      text-transform: uppercase;
-      box-shadow: 0 12px 28px rgba(18, 16, 46, 0.55), inset 0 0 0 1px rgba(255,255,255,0.12);
-    }
-    #grid-size-pill {
-      font-size: 12px;
-      letter-spacing: 0.12em;
-    }
     .title-banner {
       padding: 18px clamp(30px, 8vw, 64px);
       border-radius: 999px;
@@ -128,6 +113,7 @@
       gap: 8px;
       align-items: center;
       position: relative;
+      width: clamp(320px, 68vw, 760px);
     }
     .title-banner-main {
       font-family: 'Orbitron', 'Rajdhani', 'Montserrat', 'Inter', sans-serif;
@@ -136,6 +122,7 @@
       letter-spacing: 0.28em;
       color: #0b0d1f;
       text-shadow: 0 6px 18px rgba(8, 12, 36, 0.55);
+      white-space: nowrap;
     }
     .title-banner-sub {
       font-family: 'Rajdhani', 'Montserrat', 'Inter', sans-serif;
@@ -144,6 +131,7 @@
       font-weight: 600;
       opacity: 0.9;
       text-transform: uppercase;
+      white-space: nowrap;
     }
     .score {
       width: 100%;
@@ -495,9 +483,6 @@
           <div class="title-banner">
             <span class="title-banner-main">Clout Clash</span>
             <span class="title-banner-sub">Bounce · Brag · Repeat</span>
-          </div>
-          <div class="row hud-pill-row">
-            <div class="pill" id="grid-size-pill">Grid: 20×20</div>
           </div>
         </div>
         <div class="arena" id="arena">
@@ -979,12 +964,6 @@
       paused = false;
       if (scoreboardEl) scoreboardEl.dataset.leading = 'tie';
       updateArenaLeading('tie');
-      updateGridSizePill();
-    }
-
-    function updateGridSizePill() {
-      const pill = document.getElementById('grid-size-pill');
-      if (pill) pill.textContent = `Grid: ${GRID_ROWS}×${GRID_COLS}`;
     }
 
     // Input: R/B spawn, 1/2/3 choose size
