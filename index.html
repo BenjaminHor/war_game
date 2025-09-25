@@ -157,6 +157,7 @@
     };
     const BALL_SPAWN_DURATION_MS = 420;
     const BALL_SPAWN_FLASH_MS = 900;
+    const PARTICLE_BASE_SPEED = 150;
     let currentBallType = 'small';
 
     // Canvas setup
@@ -168,8 +169,13 @@
     let grid;
     let flash; // Flash overlay for tile-change highlights
     const balls = [];
+    const particles = [];
     let paused = false;
     let winner = null; // TEAM.RED or TEAM.BLUE when someone wins
+    let lastUpdateTime = performance.now();
+
+    const MAX_PARTICLES = 420;
+    const PARTICLE_LIFETIME_MS = 420;
 
     // External bridge configuration (TikTok gift relay)
     const BRIDGE_BASE = 'http://127.0.0.1:9000';
@@ -199,6 +205,94 @@
     function hexToRgb(hex) {
       const v = parseInt(hex.slice(1), 16);
       return { r: (v >> 16) & 255, g: (v >> 8) & 255, b: v & 255 };
+    }
+
+    function spawnTileParticles(row, col, team, span = 1) {
+      const centerX = (col + 0.5) * CELL_SIZE;
+      const centerY = (row + 0.5) * CELL_SIZE;
+      const color = hexToRgb(TEAM_COLOR[team] || '#ffffff');
+      const brightness = 0.65 + Math.random() * 0.25;
+      const intensity = Math.max(1, span);
+      const hueShift = randRange(-8, 8);
+      const rBright = clamp(Math.round(color.r * (0.9 + brightness) + 70), 0, 255);
+      const gBright = clamp(Math.round(color.g * (0.9 + brightness) + 70 + hueShift), 0, 255);
+      const bBright = clamp(Math.round(color.b * (0.9 + brightness) + 70 - hueShift), 0, 255);
+      const count = Math.min(12, Math.round(4 + intensity * 2 + Math.random() * 2));
+
+      for (let i = 0; i < count; i++) {
+        const angle = randRange(0, Math.PI * 2);
+        const speed = randRange(0.55, 1.05) * PARTICLE_BASE_SPEED * (0.7 + 0.2 * intensity);
+        const spin = randRange(-2.2, 2.2);
+        const drift = randRange(0.2, 0.6);
+        const twinkle = randRange(0, Math.PI * 2);
+        particles.push({
+          x: centerX + randRange(-CELL_SIZE * 0.2, CELL_SIZE * 0.2),
+          y: centerY + randRange(-CELL_SIZE * 0.2, CELL_SIZE * 0.2),
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          baseSpeed: speed,
+          angle,
+          spin,
+          drift,
+          twinkle,
+          r: rBright,
+          g: gBright,
+          b: bBright,
+          size: randRange(1.4, 2.6) * (1 + 0.15 * (intensity - 1)),
+          alpha: 0.75 + Math.random() * 0.2,
+          life: PARTICLE_LIFETIME_MS * randRange(0.85, 1.2),
+          age: 0,
+        });
+      }
+
+      if (particles.length > MAX_PARTICLES) {
+        particles.splice(0, particles.length - MAX_PARTICLES);
+      }
+    }
+
+    function updateParticles(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.age += dt * 1000;
+        if (p.age >= p.life) {
+          particles.splice(i, 1);
+          continue;
+        }
+        const lifeFrac = 1 - p.age / p.life;
+        const targetSpeed = (p.baseSpeed || 0) * Math.pow(lifeFrac, 0.55);
+        p.angle = (p.angle || 0) + (p.spin || 0) * dt;
+        const targetVx = Math.cos(p.angle) * targetSpeed;
+        const targetVy = Math.sin(p.angle) * targetSpeed;
+        const lerpFactor = clamp(dt * 9, 0, 1);
+        p.vx = lerp(p.vx, targetVx, lerpFactor);
+        p.vy = lerp(p.vy, targetVy, lerpFactor);
+        p.vy += 26 * dt * (p.drift || 0.4);
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        const twinkle = 0.75 + 0.25 * Math.sin((p.age / p.life) * 12 + (p.twinkle || 0));
+        p.currentAlpha = Math.max(0, p.alpha * Math.pow(lifeFrac, 1.35) * twinkle);
+        p.currentSize = p.size * (0.55 + 0.55 * lifeFrac);
+      }
+      if (particles.length > MAX_PARTICLES) {
+        particles.splice(0, particles.length - MAX_PARTICLES);
+      }
+    }
+
+    function drawParticles() {
+      if (particles.length === 0) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of particles) {
+        if (!p.currentAlpha) continue;
+        ctx.globalAlpha = p.currentAlpha;
+        ctx.fillStyle = `rgb(${p.r},${p.g},${p.b})`;
+        const radius = p.currentSize || 1.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
     }
 
     // Spawn a ball
@@ -260,6 +354,7 @@
       );
       flash = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(0));
       balls.length = 0;
+      particles.length = 0;
       winner = null;
       paused = false;
       updateGridSizePill();
@@ -413,11 +508,17 @@
 
     // Simulation step
     function update() {
+      const nowTime = performance.now();
+      let dt = (nowTime - lastUpdateTime) / 1000;
+      lastUpdateTime = nowTime;
+      if (!Number.isFinite(dt) || dt <= 0) dt = 0.016;
+      dt = Math.min(0.08, dt);
+
       if (paused || winner) return;
       // Fade flashes
       for (let r = 0; r < GRID_ROWS; r++) {
         for (let c = 0; c < GRID_COLS; c++) {
-          if (flash[r][c] > 0) flash[r][c] = Math.max(0, flash[r][c] - 0.04);
+          if (flash[r][c] > 0) flash[r][c] = Math.max(0, flash[r][c] - dt * 2.6);
         }
       }
 
@@ -488,6 +589,8 @@
 
         // Keep velocity magnitude constant; no speed changes after bounce
       }
+
+      updateParticles(dt);
     }
 
     function flipCell(r, c, team, size = 1) {
@@ -495,6 +598,7 @@
       const half = Math.floor(span / 2);
       const startRow = r - half;
       const startCol = c - half;
+      const strength = 0.8 + 0.3 * (span - 1);
 
       for (let dr = 0; dr < span; dr++) {
         for (let dc = 0; dc < span; dc++) {
@@ -502,6 +606,7 @@
           const cc = clamp(startCol + dc, 0, GRID_COLS - 1);
           grid[rr][cc] = team;
           flash[rr][cc] = 1.0;
+          spawnTileParticles(rr, cc, team, strength);
         }
       }
     }
@@ -545,9 +650,6 @@
       for (const b of balls) {
         const type = b.type || 'small';
         const { r, g, b: bb } = hexToRgb(TEAM_COLOR[b.team]);
-        const lifeFrac = b.bouncesMax ? Math.max(0, b.bouncesLeft / b.bouncesMax) : 1;
-        const blink = 1;
-        const warn = false;
         let rdraw = b.r;
 
         const spawnElapsed = timestamp - (b.spawnedAt || timestamp);
@@ -556,13 +658,14 @@
         let spawnScale = 1;
         if (spawnProgress < 1) {
           const eased = easeOutBack(spawnProgress);
-          const baseScale = clamp(0.25 + eased * 0.75, 0.25, 1.25);
-          const bounce = 1 + 0.18 * Math.sin(spawnProgress * Math.PI);
+          const overshoot = type === 'big' ? 0.42 : type === 'medium' ? 0.35 : 0.28;
+          const baseScale = clamp(0.18 + eased * (1 + overshoot), 0.18, 1.4);
+          const bounce = 1 + (type === 'big' ? 0.26 : type === 'medium' ? 0.22 : 0.18) * Math.sin(spawnProgress * Math.PI * 1.2);
           spawnScale = baseScale * bounce;
         }
         rdraw *= spawnScale;
 
-        const spawnGlow = 1 - clamp(spawnElapsed / BALL_SPAWN_FLASH_MS, 0, 1);
+        const spawnGlow = Math.pow(1 - clamp(spawnElapsed / BALL_SPAWN_FLASH_MS, 0, 1), 1.4);
         const trailBoost = type === 'big' ? 0.35 : type === 'medium' ? 0.18 : 0;
         const accentBoost = type === 'big' ? 0.45 : type === 'medium' ? 0.22 : 0;
 
@@ -596,7 +699,7 @@
 
         // Outer glow
         let grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, outer);
-        grad.addColorStop(0, `rgba(${r},${g},${bb},${(0.28 + accentBoost * 0.4 + spawnGlow * 0.35) * (warn ? 1.2 * blink : 1)})`);
+        grad.addColorStop(0, `rgba(${r},${g},${bb},${(0.28 + accentBoost * 0.4 + spawnGlow * 0.55)})`);
         grad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
@@ -605,7 +708,7 @@
 
         // Inner glow
         grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, inner);
-        grad.addColorStop(0, `rgba(${r},${g},${bb},${(0.35 + accentBoost * 0.3 + spawnGlow * 0.25) * (warn ? 1.2 * blink : 1)})`);
+        grad.addColorStop(0, `rgba(${r},${g},${bb},${0.35 + accentBoost * 0.3 + spawnGlow * 0.35})`);
         grad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
@@ -616,9 +719,9 @@
         if (spawnGlow > 0.01) {
           ctx.save();
           ctx.globalCompositeOperation = 'screen';
-          const flashRadius = rdraw * (1.4 + spawnGlow * 1.2);
+          const flashRadius = rdraw * (1.6 + spawnGlow * 1.6);
           const flash = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, flashRadius);
-          flash.addColorStop(0, `rgba(255,255,255,${0.55 * spawnGlow})`);
+          flash.addColorStop(0, `rgba(255,255,255,${0.75 * spawnGlow})`);
           flash.addColorStop(1, 'rgba(255,255,255,0)');
           ctx.fillStyle = flash;
           ctx.beginPath();
@@ -641,8 +744,9 @@
         ctx.fill();
 
         // Crisp rim (team-specific): Red = black rim, Blue = white rim
-        ctx.strokeStyle = (b.team === TEAM.RED) ? 'rgba(0,0,0,0.95)' : 'rgba(255,255,255,0.95)';
-        ctx.lineWidth = 1.6;
+        const rimPulse = 1 + spawnGlow * 0.6;
+        ctx.strokeStyle = (b.team === TEAM.RED) ? `rgba(0,0,0,${0.95 * rimPulse})` : `rgba(255,255,255,${0.95 * rimPulse})`;
+        ctx.lineWidth = 1.6 + spawnGlow * 1.2;
         ctx.beginPath();
         ctx.arc(b.x, b.y, rdraw - 0.3, 0, Math.PI * 2);
         ctx.stroke();
@@ -651,12 +755,12 @@
           ctx.save();
           ctx.globalCompositeOperation = 'screen';
           const pulseFreq = type === 'big' ? 12 : 9;
-          const ringPulse = 1 + 0.12 * Math.sin(now * pulseFreq + b.x * 0.01);
+          const ringPulse = 1 + spawnGlow * 0.6 + 0.18 * Math.sin(now * pulseFreq + b.x * 0.01);
           const ringRadius = rdraw * (type === 'big' ? 2.4 : 1.9) * ringPulse;
           ctx.lineWidth = type === 'big' ? 3.2 : 2.2;
           const ringAlpha = type === 'big'
-            ? Math.min(1, 0.55 + accentBoost + spawnGlow * 0.5)
-            : Math.min(1, 0.45 + accentBoost + spawnGlow * 0.4);
+            ? Math.min(1, 0.45 + accentBoost + spawnGlow * 0.7)
+            : Math.min(1, 0.35 + accentBoost + spawnGlow * 0.6);
           ctx.strokeStyle = type === 'big'
             ? `rgba(190,125,255,${ringAlpha})`
             : `rgba(255,220,130,${ringAlpha})`;
@@ -742,6 +846,7 @@
         }
       }
       drawGrid();
+      drawParticles();
       drawBalls();
       updateHUD();
       requestAnimationFrame(frame);

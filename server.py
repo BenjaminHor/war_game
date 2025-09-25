@@ -256,11 +256,10 @@ async def on_gift(event: GiftEvent) -> None:
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
     client.logger.info(
-        "Queued spawn: %sx %s %s for %s (team=%s, ball=%s, diamonds=%s)",
+        "%sx %s %s(team=%s, ball=%s, diamonds=%s)",
         spawn_count,
         event.gift.name,
         event.user.unique_id,
-        gift_diamonds,
         team_name,
         ball_type,
         diamond_value,
@@ -340,8 +339,7 @@ async def on_like(event: LikeEvent) -> None:
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
     client.logger.info(
-        "Like threshold %s reached: +%s likes from %s → %s %s ball(s); remainder %s",
-        LIKE_THRESHOLD,
+        "+%s likes from %s → %s %s ball(s); remainder %s",
         delta,
         user,
         rewards,
