@@ -37,6 +37,7 @@ STREAK_COUNTS: Dict[Tuple[str, str], int] = {}
 
 # Tally diamond contributions per team so we can surface top supporters.
 TEAM_TOTALS: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
+TOTAL_DIAMONDS: int = 0
 LIKE_PROGRESS: Dict[str, int] = defaultdict(int)
 LIKE_LAST_TOTAL: Dict[str, int] = defaultdict(int)
 LIKE_THRESHOLD = max(1, int(os.getenv("LIKE_THRESHOLD", "20")))
@@ -148,6 +149,7 @@ class EventRequestHandler(BaseHTTPRequestHandler):
             pass
 
     def do_POST(self) -> None:  # noqa: N802
+        global TOTAL_DIAMONDS
         path = self.path.split("?", 1)[0]
         if path == "/simulate":
             length = int(self.headers.get("Content-Length", "0"))
@@ -166,6 +168,7 @@ class EventRequestHandler(BaseHTTPRequestHandler):
             LIKE_PROGRESS.clear()
             LIKE_LAST_TOTAL.clear()
             USER_TEAMS.clear()
+            TOTAL_DIAMONDS = 0
             body = json.dumps({"status": "reset"}).encode("utf-8")
         else:
             self.send_error(HTTPStatus.NOT_FOUND, "Unknown endpoint")
@@ -245,6 +248,7 @@ async def on_connect(event: ConnectEvent) -> None:
 
 @client.on(GiftEvent)
 async def on_gift(event: GiftEvent) -> None:
+    global TOTAL_DIAMONDS
     # client.logger.info(
     #     "Gift received: id=%s name=%s streakable=%s streaking=%s repeat=%s user=%s",
     #     getattr(event.gift, "gift_id", "?"),
@@ -294,6 +298,10 @@ async def on_gift(event: GiftEvent) -> None:
     if record_name:
         _record_contribution(team_name, record_name, diamond_value)
 
+    if diamond_value > 0:
+        TOTAL_DIAMONDS += diamond_value
+    running_total = TOTAL_DIAMONDS
+
     base_ball_type = str(DEFAULT_GIFT.get("ballType", "small"))
     ball_type = _ball_type_for_diamonds(gift_diamonds, base_ball_type)
 
@@ -315,13 +323,14 @@ async def on_gift(event: GiftEvent) -> None:
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
     client.logger.info(
-        "%sx %s %s(team=%s, ball=%s, diamonds=%s)",
+        "%sx %s %s(team=%s, ball=%s, diamonds=%s, total=%s)",
         spawn_count,
         gift_name,
         user_label,
         team_name,
         ball_type,
         diamond_value,
+        running_total,
     )
 
 
