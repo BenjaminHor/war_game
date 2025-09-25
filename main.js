@@ -920,10 +920,13 @@ function flipCell(r, c, team, size = 1) {
       const tile = grid[rr][cc];
       if (!tile || tile.team === team) continue;
 
-      tile.health = Math.max(0, (tile.health ?? tile.maxHealth) - 1);
-      if (tile.health <= 0) {
+      const maxHealth = tile.maxHealth ?? TILE_MIN_HEALTH;
+      const currentHealth = clamp(tile.health ?? maxHealth, 0, maxHealth);
+      const newHealth = Math.max(0, currentHealth - 1);
+      tile.health = newHealth;
+      if (newHealth <= 0) {
         tile.team = team;
-        tile.health = tile.maxHealth;
+        tile.health = maxHealth;
         flash[rr][cc] = 1.0;
         spawnTileParticles(rr, cc, team, strength);
         flippedAny = true;
