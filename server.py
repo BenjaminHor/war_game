@@ -50,9 +50,9 @@ STREAK_COUNTS: Dict[Tuple[str, str], int] = {}
 # Tally diamond contributions per team so we can surface top supporters.
 TEAM_TOTALS: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
 TOTAL_DIAMONDS: int = 0
-LIKE_PROGRESS: Dict[str, int] = defaultdict(int)
+TEAM_LIKE_PROGRESS: Dict[str, int] = defaultdict(int)
 LIKE_LAST_TOTAL: Dict[str, int] = defaultdict(int)
-LIKE_THRESHOLD = max(1, int(os.getenv("LIKE_THRESHOLD", "20")))
+LIKE_THRESHOLD = max(1, int(os.getenv("LIKE_THRESHOLD", "500")))
 
 
 LIKE_REWARD_BALLTYPE = _env_lower(
@@ -185,7 +185,7 @@ class EventRequestHandler(BaseHTTPRequestHandler):
         elif path == "/reset":
             STREAK_COUNTS.clear()
             TEAM_TOTALS.clear()
-            LIKE_PROGRESS.clear()
+            TEAM_LIKE_PROGRESS.clear()
             LIKE_LAST_TOTAL.clear()
             USER_TEAMS.clear()
             TOTAL_DIAMONDS = 0
@@ -421,15 +421,15 @@ async def on_like(event: LikeEvent) -> None:
     if delta <= 0:
         return
 
-    progress = LIKE_PROGRESS[assignment_key] + delta
+    team_name = _team_for_user(assignment_key)
+    progress = TEAM_LIKE_PROGRESS[team_name] + delta
     rewards = progress // LIKE_THRESHOLD
     remainder = progress % LIKE_THRESHOLD
-    LIKE_PROGRESS[assignment_key] = remainder
+    TEAM_LIKE_PROGRESS[team_name] = remainder
 
     if rewards <= 0:
         return
 
-    team_name = _team_for_user(assignment_key)
     payload = {
         "type": "spawn",
         "team": team_name,
@@ -449,14 +449,9 @@ async def on_like(event: LikeEvent) -> None:
     payload["roster"] = _team_roster_counts()
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
-    # client.logger.info(
-    #     "+%s likes from %s → %s %s ball(s); remainder %s",
-    #     delta,
-    #     user_label,
-    #     rewards,
-    #     LIKE_REWARD_BALLTYPE,
-    #     remainder,
-    # )
+    client.logger.info(
+        "Like threshold reached!"
+    )
 
 
 @client.on(CommentEvent)
