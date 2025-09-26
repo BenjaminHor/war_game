@@ -1,7 +1,7 @@
 // Configuration
 const CELL_SIZE = 40; // pixels per grid cell; canvas grows as rows/cols increase
-let GRID_COLS = 30;
-let GRID_ROWS = 20;
+let GRID_COLS = 20;
+let GRID_ROWS = 16;
 let CANVAS_WIDTH = GRID_COLS * CELL_SIZE;
 let CANVAS_HEIGHT = GRID_ROWS * CELL_SIZE;
 
@@ -30,7 +30,10 @@ function formatTeamLabel(teamKey) {
 }
 
 function formatBallSummary(type, count) {
-  const label = type === 'big' ? 'big' : type === 'medium' ? 'medium' : 'small';
+  let label = 'small';
+  if (type === 'medium') label = 'medium';
+  else if (type === 'big') label = 'big';
+  else if (type === 'ultra') label = 'ultra';
   const qtyRaw = Number(count);
   const safeQty = Number.isFinite(qtyRaw) && qtyRaw > 0 ? Math.round(qtyRaw) : 1;
   const unit = safeQty === 1 ? 'ball' : 'balls';
@@ -50,11 +53,12 @@ const TILE_DARKEN_AMOUNT = 0.35; // additional darkness applied to the strongest
 const SHOCKWAVE_BASE_LIFE = 250;
 const WIN_BANNER_DURATION_MS = 10000;
 
-// Ball presets (small/medium/big)
+// Ball presets (small/medium/big/ultra)
 const BALL_TYPES = {
-  small: { radius: 8, speed: 5.0, bounces: 1, trail: 12, flipSize: 1 },
+  small: { radius: 8, speed: 5.0, bounces: 3, trail: 12, flipSize: 1 },
   medium: { radius: 12, speed: 5.0, bounces: 2, trail: 18, flipSize: 2 },
-  big: { radius: 20, speed: 5.0, bounces: 4, trail: 22, flipSize: 3 } // 3x3 footprint (9 tiles)
+  big: { radius: 20, speed: 5.0, bounces: 1, trail: 22, flipSize: 3 }, // 3x3 footprint (9 tiles)
+  ultra: { radius: 26, speed: 2.5, bounces: 1, trail: 22, flipSize: 5 }
 };
 const BALL_SPAWN_DURATION_MS = 500;
 const BALL_SPAWN_FLASH_MS = 900;
@@ -510,7 +514,7 @@ function initGrid(rows, cols) {
   updateArenaLeading('tie');
 }
 
-// Input: R/B spawn, 1/2/3 choose size
+// Input: R/B spawn, 1/2/3/4 choose size
 window.addEventListener('keydown', (e) => {
   if (e.key === 'r' || e.key === 'R') {
     if (!paused && !winner) spawnBall(TEAM.RED);
@@ -522,6 +526,8 @@ window.addEventListener('keydown', (e) => {
     currentBallType = 'medium';
   } else if (e.key === '3') {
     currentBallType = 'big';
+  } else if (e.key === '4') {
+    currentBallType = 'ultra';
   }
 });
 
@@ -1029,6 +1035,8 @@ function drawBalls() {
   const now = timestamp / 1000;
   for (const b of balls) {
     const type = b.type || 'small';
+    const isUltra = type === 'ultra';
+    const isBig = type === 'big' || isUltra;
     const { r, g, b: bb } = hexToRgb(TEAM_COLOR[b.team]);
     let rdraw = b.r;
 
@@ -1038,16 +1046,17 @@ function drawBalls() {
     let spawnScale = 1;
     if (spawnProgress < 1) {
       const eased = easeOutBack(spawnProgress);
-      const overshoot = type === 'big' ? 0.42 : type === 'medium' ? 0.35 : 0.28;
-      const baseScale = clamp(0.18 + eased * (1 + overshoot), 0.18, 1.4);
-      const bounce = 1 + (type === 'big' ? 0.26 : type === 'medium' ? 0.22 : 0.18) * Math.sin(spawnProgress * Math.PI * 1.2);
+      const overshoot = isUltra ? 0.5 : type === 'big' ? 0.42 : type === 'medium' ? 0.35 : 0.28;
+      const baseScale = clamp(0.18 + eased * (1 + overshoot), 0.18, 1.6);
+      const bounceFactor = isUltra ? 0.28 : type === 'big' ? 0.26 : type === 'medium' ? 0.22 : 0.18;
+      const bounce = 1 + bounceFactor * Math.sin(spawnProgress * Math.PI * 1.2);
       spawnScale = baseScale * bounce;
     }
     rdraw *= spawnScale;
 
     const spawnGlow = Math.pow(1 - clamp(spawnElapsed / BALL_SPAWN_FLASH_MS, 0, 1), 1.4);
-    const trailBoost = type === 'big' ? 0.35 : type === 'medium' ? 0.18 : 0;
-    const accentBoost = type === 'big' ? 0.45 : type === 'medium' ? 0.22 : 0;
+    const trailBoost = isBig ? 0.35 : type === 'medium' ? 0.18 : 0;
+    const accentBoost = isBig ? 0.45 : type === 'medium' ? 0.22 : 0;
 
     // Trail (glow with guaranteed visibility)
     if (b.trail.length > 0) {
@@ -1151,34 +1160,36 @@ function drawBalls() {
     ctx.stroke();
     ctx.restore();
 
-    if (type === 'medium' || type === 'big') {
+    if (type === 'medium' || isBig) {
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
-      const pulseFreq = type === 'big' ? 12 : 9;
+      const pulseFreq = isUltra ? 14 : type === 'big' ? 12 : 9;
       const ringPulse = 1 + spawnGlow * 0.6 + 0.18 * Math.sin(now * pulseFreq + b.x * 0.01);
-      const ringRadius = rdraw * (type === 'big' ? 2.4 : 1.9) * ringPulse;
-      ctx.lineWidth = type === 'big' ? 3.2 : 2.2;
-      const ringAlpha = type === 'big'
-        ? Math.min(1, 0.45 + accentBoost + spawnGlow * 0.7)
+      const ringRadius = rdraw * (isUltra ? 3.0 : type === 'big' ? 2.4 : 1.9) * ringPulse;
+      ctx.lineWidth = isUltra ? 3.8 : type === 'big' ? 3.2 : 2.2;
+      const ringAlpha = isBig
+        ? Math.min(1, 0.5 + accentBoost + spawnGlow * 0.75)
         : Math.min(1, 0.35 + accentBoost + spawnGlow * 0.6);
-      ctx.strokeStyle = type === 'big'
-        ? `rgba(190,125,255,${ringAlpha})`
-        : `rgba(255,220,130,${ringAlpha})`;
-      ctx.setLineDash(type === 'big' ? [4, 6] : [6, 10]);
-      ctx.lineDashOffset = (now * 80) % (type === 'big' ? 10 : 16);
+      ctx.strokeStyle = isUltra
+        ? `rgba(255,240,180,${ringAlpha})`
+        : type === 'big'
+          ? `rgba(190,125,255,${ringAlpha})`
+          : `rgba(255,220,130,${ringAlpha})`;
+      ctx.setLineDash(isBig ? [5, 6] : [6, 10]);
+      ctx.lineDashOffset = (now * 80) % (isBig ? 10 : 16);
       ctx.beginPath();
       ctx.arc(b.x, b.y, ringRadius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    if (type === 'big') {
+    if (isBig) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const crossAlpha = 0.35 + spawnGlow * 0.4;
-      ctx.strokeStyle = `rgba(255,255,255,${crossAlpha})`;
-      ctx.lineWidth = 1.6;
-      const crossRadius = rdraw * 0.8;
+      ctx.strokeStyle = isUltra ? `rgba(255,240,200,${crossAlpha})` : `rgba(255,255,255,${crossAlpha})`;
+      ctx.lineWidth = isUltra ? 2.1 : 1.6;
+      const crossRadius = rdraw * (isUltra ? 0.9 : 0.8);
       ctx.beginPath();
       ctx.moveTo(b.x - crossRadius, b.y);
       ctx.lineTo(b.x + crossRadius, b.y);

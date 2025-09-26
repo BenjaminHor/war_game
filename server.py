@@ -32,7 +32,7 @@ KNOWN_TEAMS = ("red", "blue")
 # Each entry pairs a minimum diamond threshold with the reward payload applied per gift.
 GIFT_REWARD_TABLE = [
     (5000, {"power": "enemy-wipe", "ballType": "big"}),
-    (2000, {"ballType": "big", "count": 6}),
+    (2000, {"ballType": "ultra", "count": 1}),
     (1000, {"ballType": "big", "count": 1}),
     (500, {"ballType": "medium", "count": 10}),
     (100, {"ballType": "medium", "count": 1}),

@@ -62,7 +62,7 @@ gift-1000:
 gift-2000:
 	@curl -sS -X POST http://$(BRIDGE_HOST):$(BRIDGE_PORT)/simulate \
 		-H 'Content-Type: application/json' \
-		-d '{"type":"spawn","team":"$(TEAM)","ballType":"big","count":6,"user":"$(SIM_USER)","gift":{"name":"Test 2000","diamondValue":2000}}'
+		-d '{"type":"spawn","team":"$(TEAM)","ballType":"ultra","count":1,"user":"$(SIM_USER)","gift":{"name":"Test 2000","diamondValue":2000}}'
 
 gift-5000:
 	@curl -sS -X POST http://$(BRIDGE_HOST):$(BRIDGE_PORT)/simulate \
