@@ -854,9 +854,27 @@ function renderLeaderboardEntry(team, entry) {
   if (!display) return;
   const { card, name, value } = display;
   const hasEntry = entry && entry.user;
-  if (card) card.dataset.empty = hasEntry ? 'false' : 'true';
+  const leaderId = hasEntry ? String(entry.user) : '';
+  if (card) {
+    const previousId = card.dataset.leaderId || '';
+    card.dataset.empty = hasEntry ? 'false' : 'true';
+    card.dataset.leaderId = leaderId;
+    card.classList.toggle('has-leader', Boolean(hasEntry));
+    if (hasEntry && leaderId !== previousId) {
+      card.classList.add('is-changing');
+      setTimeout(() => card.classList.remove('is-changing'), 600);
+    }
+  }
   if (name) name.textContent = hasEntry ? entry.user : '—';
-  if (value) value.textContent = hasEntry && entry.value != null ? `${entry.value}💎` : '';
+  if (value) {
+    if (hasEntry && entry.value != null) {
+      const amount = Number(entry.value);
+      const formatted = Number.isFinite(amount) ? amount.toLocaleString() : String(entry.value);
+      value.textContent = `${formatted} total`;
+    } else {
+      value.textContent = '';
+    }
+  }
 }
 
 function updateLeaderboard(snapshot) {

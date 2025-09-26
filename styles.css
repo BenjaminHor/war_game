@@ -437,11 +437,14 @@ canvas {
 }
 .mvp-card {
   position: relative;
-  padding: 20px 24px;
-  border-radius: 20px;
-  background: linear-gradient(165deg, rgba(18,21,40,0.92), rgba(10,12,26,0.88));
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05), 0 20px 48px rgba(6, 8, 20, 0.65);
-  min-width: 230px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 26px 28px;
+  border-radius: 24px;
+  background: linear-gradient(175deg, rgba(16,18,36,0.96), rgba(10,12,26,0.88));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05), 0 26px 52px rgba(6, 8, 20, 0.68);
+  min-width: 248px;
   text-align: left;
   overflow: hidden;
 }
@@ -451,34 +454,104 @@ canvas {
   inset: -2px;
   border-radius: inherit;
   background: linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0));
-  opacity: 0.28;
+  opacity: 0.22;
   pointer-events: none;
 }
-.mvp-card-label {
-  display: block;
-  font-size: 11px;
+.mvp-card::after {
+  content: '';
+  position: absolute;
+  inset: 18px;
+  border-radius: 28px;
+  background: radial-gradient(circle at 50% 0%, rgba(255,255,255,0.12), transparent 62%);
+  opacity: 0.18;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.mvp-card.has-leader::after { opacity: 0.45; }
+.mvp-card[data-empty="true"]::after { opacity: 0.08; }
+.mvp-card-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   text-transform: uppercase;
-  letter-spacing: 0.18em;
-  opacity: 0.7;
-  margin-bottom: 8px;
+  letter-spacing: 0.22em;
+}
+.mvp-card-medal {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(255,244,210,0.92), rgba(255,206,122,0.82));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.4), 0 12px 24px rgba(255,196,120,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #5f3600;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: normal;
+  transition: transform 0.3s ease, box-shadow 0.3s ease, opacity 0.3s ease;
+}
+.mvp-card-medal::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: inherit;
+  background: radial-gradient(circle, rgba(255,255,255,0.45), rgba(255,255,255,0));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.mvp-card-medal::before {
+  content: '👑';
+  filter: drop-shadow(0 3px 6px rgba(0,0,0,0.38));
+}
+.mvp-card[data-empty="true"] .mvp-card-medal {
+  opacity: 0.35;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14), 0 0 0 transparent;
+}
+.mvp-card.has-leader .mvp-card-medal {
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.4), 0 16px 32px rgba(255,200,120,0.42);
+}
+.mvp-card.has-leader .mvp-card-medal::after { opacity: 0.82; }
+.mvp-card-label {
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  opacity: 0.78;
+}
+.mvp-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .mvp-card-name {
   display: block;
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
+  font-size: 26px;
+  font-weight: 720;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  text-shadow: 0 0 26px rgba(255,255,255,0.25);
 }
 .mvp-card-value {
   display: block;
-  font-size: 13px;
-  margin-top: 6px;
-  opacity: 0.75;
+  font-size: 14px;
+  font-weight: 620;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.08);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+  align-self: flex-start;
+  opacity: 0.85;
+  transition: opacity 0.3s ease, transform 0.3s ease;
 }
 .mvp-card[data-empty="true"] .mvp-card-name {
   opacity: 0.6;
 }
 .mvp-card[data-empty="true"] .mvp-card-value {
-  display: none;
+  opacity: 0;
+  transform: translateY(8px);
 }
 .mvp-red::before {
   background: linear-gradient(140deg, rgba(255,120,140,0.55), rgba(255,120,140,0));
@@ -486,10 +559,51 @@ canvas {
 .mvp-blue::before {
   background: linear-gradient(140deg, rgba(120,160,255,0.55), rgba(120,160,255,0));
 }
-.mvp-red .mvp-card-name { color: #ffc6ce; }
-.mvp-blue .mvp-card-name { color: #bfd4ff; }
-.mvp-red .mvp-card-value { color: #ff9fb0; }
-.mvp-blue .mvp-card-value { color: #9fc1ff; }
+.mvp-red .mvp-card-medal {
+  background: linear-gradient(160deg, rgba(255,222,225,0.96), rgba(255,140,172,0.82));
+  color: #5e001c;
+}
+.mvp-blue .mvp-card-medal {
+  background: linear-gradient(160deg, rgba(230,244,255,0.96), rgba(120,170,255,0.82));
+  color: #082652;
+}
+.mvp-red .mvp-card-value {
+  background: linear-gradient(135deg, rgba(255,122,146,0.25), rgba(255,90,130,0.18));
+  color: #ffd8e2;
+  box-shadow: inset 0 0 0 1px rgba(255,150,170,0.3), 0 12px 24px rgba(255,80,120,0.18);
+}
+.mvp-blue .mvp-card-value {
+  background: linear-gradient(135deg, rgba(120,170,255,0.25), rgba(90,130,255,0.18));
+  color: #dce8ff;
+  box-shadow: inset 0 0 0 1px rgba(120,170,255,0.3), 0 12px 24px rgba(90,130,255,0.18);
+}
+.mvp-red.has-leader .mvp-card-name { color: #ffe3ec; text-shadow: 0 0 26px rgba(255,128,170,0.55); }
+.mvp-blue.has-leader .mvp-card-name { color: #e3edff; text-shadow: 0 0 26px rgba(136,176,255,0.55); }
+.mvp-card:not([data-empty="true"]) .mvp-card-value::before {
+  content: '💎 ';
+  margin-right: 4px;
+}
+.mvp-card[data-empty="true"] .mvp-card-value::before {
+  content: '';
+}
+.mvp-card:not([data-empty="true"]) .mvp-card-name {
+  animation: mvpGlow 8s ease-in-out infinite;
+}
+
+@keyframes mvpGlow {
+  0%, 100% { text-shadow: 0 0 14px rgba(255,255,255,0.25); }
+  45% { text-shadow: 0 0 24px rgba(255,255,255,0.45); }
+}
+
+.mvp-card.is-changing {
+  animation: mvpSwap 0.6s ease;
+}
+
+@keyframes mvpSwap {
+  0% { transform: translateY(8px) scale(0.96); opacity: 0; }
+  50% { transform: translateY(-4px) scale(1.02); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
 .instructions {
   position: absolute;
   top: 50%;
@@ -556,6 +670,13 @@ canvas {
   .arena-frame-inner { padding: clamp(14px, 3.6vw, 24px); }
   .scoreboard { padding: clamp(22px, 5vw, 32px) clamp(18px, 6vw, 32px); }
   .scoreboard-track { gap: clamp(12px, 4vw, 22px); }
+  .mvp-card {
+    min-width: clamp(210px, 44vw, 280px);
+    padding: 22px 24px;
+    gap: 16px;
+  }
+  .mvp-card-name { font-size: clamp(22px, 5vw, 26px); }
+  .mvp-card-medal { width: 38px; height: 38px; font-size: 20px; }
 }
 @media (max-width: 720px) {
   .wrap {
@@ -582,6 +703,13 @@ canvas {
   .score-badge-count-icon { width: 24px; height: 18px; }
   .score-badge-count-value { font-size: 20px; }
   .score-badge-count-caption { font-size: 9px; letter-spacing: 0.14em; }
+  .mvp-card {
+    min-width: clamp(200px, 82vw, 340px);
+    align-items: center;
+    text-align: center;
+  }
+  .mvp-card-top { justify-content: center; }
+  .mvp-card-value { align-self: center; }
   .score-delta {
     top: -26px;
   }
@@ -603,6 +731,14 @@ canvas {
     font-size: clamp(16px, 5vw, 22px);
     line-height: 1.6;
   }
+  .mvp-card {
+    min-width: clamp(190px, 88vw, 320px);
+    padding: 18px 20px;
+    gap: 14px;
+  }
+  .mvp-card-medal { width: 34px; height: 34px; font-size: 18px; }
+  .mvp-card-name { font-size: 22px; }
+  .mvp-card-value { font-size: 12px; letter-spacing: 0.06em; }
 }
 @media (max-height: 760px) {
   .main-stack { width: clamp(320px, 92vw, 700px); }
@@ -616,6 +752,8 @@ canvas {
   .score { height: 14px; }
   .score-delta { font-size: 8px; top: -22px; }
   .instructions { display: none; }
+  .mvp-card { min-width: clamp(190px, 46vw, 280px); padding: 20px 22px; }
+  .mvp-card-name { font-size: 22px; }
 }
 @media (max-height: 620px) {
   .main-stack { width: clamp(300px, 92vw, 620px); }
@@ -627,6 +765,8 @@ canvas {
   .score-badge-count-icon { width: 20px; height: 14px; }
   .score-badge-count-value { font-size: 16px; }
   .score-badge-count-caption { font-size: 7.5px; letter-spacing: 0.1em; }
+  .mvp-card { min-width: clamp(180px, 48vw, 260px); padding: 18px 20px; gap: 12px; }
+  .mvp-card-medal { width: 32px; height: 32px; font-size: 17px; }
 }
 .btn { cursor: pointer; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.08); color: #e6e6e6; font-size: 12px; }
 .btn:hover { background: rgba(255,255,255,0.14); }
