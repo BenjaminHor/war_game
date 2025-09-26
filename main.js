@@ -80,9 +80,20 @@ const scoreDeltaBlue = document.getElementById('score-delta-blue');
 const scoreBarRed = document.getElementById('score-red');
 const scoreBarBlue = document.getElementById('score-blue');
 const arenaFrame = document.getElementById('arena-frame');
-const teamCountRed = document.getElementById('team-count-red');
-const teamCountBlue = document.getElementById('team-count-blue');
-const teamRosterDisplays = { red: teamCountRed, blue: teamCountBlue };
+function buildRosterDisplay(id) {
+  const container = document.getElementById(id);
+  if (!container) return null;
+  return {
+    container,
+    value: container.querySelector('.score-badge-count-value') || null,
+    caption: container.querySelector('.score-badge-count-caption') || null,
+  };
+}
+
+const teamRosterDisplays = {
+  red: buildRosterDisplay('team-count-red'),
+  blue: buildRosterDisplay('team-count-blue'),
+};
 const teamRosterState = { red: 0, blue: 0 };
 
 function installBadgeCleanup(badge, label) {
@@ -123,20 +134,19 @@ function normalizeRosterCount(value) {
   return Math.max(0, Math.round(numeric));
 }
 
-function formatRosterCountLabel(count) {
-  const safe = normalizeRosterCount(count);
-  const noun = safe === 1 ? 'player' : 'players';
-  return `${safe} ${noun}`;
-}
-
 function updateTeamCounts(snapshot) {
   if (!snapshot || typeof snapshot !== 'object') return;
   for (const [team, display] of Object.entries(teamRosterDisplays)) {
     const safeCount = normalizeRosterCount(snapshot[team]);
     teamRosterState[team] = safeCount;
-    if (display) {
-      display.textContent = formatRosterCountLabel(teamRosterState[team]);
-      display.dataset.count = String(teamRosterState[team]);
+    if (display && display.container) {
+      const label = team === 'red' ? 'Red team' : 'Blue team';
+      const noun = safeCount === 1 ? 'player' : 'players';
+      const safeCountText = String(teamRosterState[team]);
+      display.container.dataset.count = safeCountText;
+      display.container.setAttribute('aria-label', `${label} - ${safeCountText} ${noun}`);
+      if (display.value) display.value.textContent = safeCountText;
+      if (display.caption) display.caption.textContent = noun;
     }
   }
   if (scoreboardEl) {

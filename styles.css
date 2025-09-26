@@ -188,20 +188,22 @@ canvas {
 .score-badge {
   position: relative;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: nowrap;
   white-space: nowrap;
+  text-align: center;
   font-size: 11px;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   font-weight: 720;
-  padding: 7px 20px;
-  border-radius: 999px;
-  border: 1px solid transparent;
+  padding: 12px 22px 16px;
+  border-radius: 24px;
+  border: 1px solid rgba(255,255,255,0.12);
   background: rgba(255,255,255,0.08);
-  opacity: 0.8;
+  opacity: 0.88;
   --badge-translate-y: 0px;
   --badge-scale: 1;
   --badge-tilt: 0deg;
@@ -211,52 +213,105 @@ canvas {
 }
 .score-badge-label {
   display: inline-block;
+  letter-spacing: 0.28em;
+  font-size: 11px;
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
 }
 
 .score-badge-count {
-  display: inline-flex;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 72px;
-  padding: 4px 10px;
-  border-radius: 999px;
+  gap: 6px;
+  min-width: 102px;
+  padding: 12px 16px 14px;
+  border-radius: 18px;
   border: 1px solid rgba(255,255,255,0.12);
-  background: rgba(20,24,42,0.55);
+  background: rgba(14,18,36,0.7);
   color: rgba(255,255,255,0.94);
-  font-size: 10px;
-  font-weight: 660;
-  letter-spacing: 0.02em;
   text-transform: none;
-  line-height: 1.2;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
-  box-shadow: inset 0 1px 6px rgba(0,0,0,0.35);
+  box-shadow: inset 0 1px 6px rgba(0,0,0,0.32), 0 10px 24px rgba(0,0,0,0.35);
   transition: transform 0.22s ease, box-shadow 0.25s ease, background 0.25s ease, color 0.25s ease, opacity 0.25s ease;
 }
 
-.score-badge-red .score-badge-count {
-  background: linear-gradient(135deg, rgba(255,92,124,0.24), rgba(255,58,82,0.16));
-  border-color: rgba(255,128,150,0.38);
-  color: #ffeef2;
-  box-shadow: inset 0 0 0 1px rgba(255,90,120,0.12), 0 8px 22px rgba(255,90,120,0.2);
+.score-badge-count-icon {
+  position: relative;
+  width: 28px;
+  height: 20px;
+}
+.score-badge-count-icon::before,
+.score-badge-count-icon::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.65);
+  box-shadow: 0 4px 8px rgba(0,0,0,0.22);
+  transition: background 0.25s ease;
+}
+.score-badge-count-icon::before {
+  width: 16px;
+  height: 16px;
+  left: 6px;
+  top: 0;
+}
+.score-badge-count-icon::after {
+  width: 20px;
+  height: 20px;
+  left: 4px;
+  top: 6px;
+  background: rgba(255,255,255,0.45);
 }
 
+.score-badge-count-value {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  transition: transform 0.22s ease, text-shadow 0.22s ease;
+}
+
+.score-badge-count-caption {
+  font-size: 11px;
+  font-weight: 640;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.78);
+}
+
+.score-badge-red .score-badge-count {
+  background: linear-gradient(150deg, rgba(255,64,96,0.45), rgba(255,108,138,0.2));
+  border-color: rgba(255,136,156,0.38);
+  box-shadow: inset 0 0 0 1px rgba(255,122,150,0.18), 0 12px 26px rgba(255,80,120,0.25);
+}
+.score-badge-red .score-badge-count-icon::before { background: rgba(255,244,248,0.9); }
+.score-badge-red .score-badge-count-icon::after { background: rgba(255,208,224,0.7); }
 .score-badge-blue .score-badge-count {
-  background: linear-gradient(135deg, rgba(104,152,255,0.24), rgba(68,116,255,0.16));
-  border-color: rgba(108,160,255,0.32);
-  color: #e5eeff;
-  box-shadow: inset 0 0 0 1px rgba(110,160,255,0.12), 0 8px 22px rgba(110,160,255,0.2);
+  background: linear-gradient(150deg, rgba(76,132,255,0.45), rgba(120,168,255,0.2));
+  border-color: rgba(120,182,255,0.32);
+  box-shadow: inset 0 0 0 1px rgba(118,182,255,0.18), 0 12px 26px rgba(112,164,255,0.25);
+}
+.score-badge-blue .score-badge-count-icon::before { background: rgba(236,244,255,0.92); }
+.score-badge-blue .score-badge-count-icon::after { background: rgba(190,214,255,0.68); }
+
+#scoreboard[data-roster-leader="red"] .score-badge-red .score-badge-count-value,
+#scoreboard[data-roster-leader="blue"] .score-badge-blue .score-badge-count-value {
+  transform: scale(1.12);
+  text-shadow: 0 0 18px rgba(255,241,200,0.55), 0 0 36px rgba(255,255,255,0.3);
 }
 
 #scoreboard[data-roster-leader="red"] .score-badge-red .score-badge-count,
 #scoreboard[data-roster-leader="blue"] .score-badge-blue .score-badge-count {
-  transform: translateY(-1px) scale(1.06);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22), 0 10px 26px rgba(255,255,255,0.18);
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22), 0 14px 28px rgba(255,255,255,0.2);
 }
 
 #scoreboard[data-roster-leader="red"] .score-badge-blue .score-badge-count,
 #scoreboard[data-roster-leader="blue"] .score-badge-red .score-badge-count {
-  opacity: 0.78;
+  opacity: 0.75;
 }
 .score-badge::after {
   content: '';
@@ -519,12 +574,14 @@ canvas {
     width: min(84vw, 440px);
   }
   .score-badge {
-    font-size: 10px;
-    letter-spacing: 0.16em;
-    padding: 6px 14px;
-    gap: 8px;
+    padding: 10px 18px 12px;
+    letter-spacing: 0.2em;
+    gap: 6px;
   }
-  .score-badge-count { min-width: 64px; font-size: 9px; padding: 3px 8px; }
+  .score-badge-count { min-width: 86px; padding: 10px 12px; gap: 4px; }
+  .score-badge-count-icon { width: 24px; height: 18px; }
+  .score-badge-count-value { font-size: 20px; }
+  .score-badge-count-caption { font-size: 9px; letter-spacing: 0.14em; }
   .score-delta {
     top: -26px;
   }
@@ -551,8 +608,11 @@ canvas {
   .main-stack { width: clamp(320px, 92vw, 700px); }
   .scoreboard { padding: clamp(18px, 4vw, 26px) clamp(16px, 5vw, 28px); gap: clamp(16px, 3vw, 22px); }
   .scoreboard-track::before { width: clamp(110px, 30vw, 240px); top: -14px; }
-  .score-badge { font-size: 9px; padding: 5px 12px; letter-spacing: 0.14em; }
-  .score-badge-count { min-width: 58px; font-size: 8.5px; padding: 3px 7px; }
+  .score-badge { padding: 8px 16px 10px; letter-spacing: 0.18em; gap: 5px; }
+  .score-badge-count { min-width: 78px; padding: 8px 12px; }
+  .score-badge-count-icon { width: 22px; height: 16px; }
+  .score-badge-count-value { font-size: 18px; }
+  .score-badge-count-caption { font-size: 8px; letter-spacing: 0.12em; }
   .score { height: 14px; }
   .score-delta { font-size: 8px; top: -22px; }
   .instructions { display: none; }
@@ -562,8 +622,11 @@ canvas {
   .scoreboard { padding: clamp(14px, 3.8vw, 22px) clamp(12px, 5vw, 24px); }
   .scoreboard-track::before { display: none; }
   .score { height: 12px; }
-  .score-badge { font-size: 8px; padding: 4px 10px; letter-spacing: 0.12em; }
-  .score-badge-count { min-width: 54px; font-size: 8px; padding: 2px 6px; }
+  .score-badge { padding: 6px 12px 8px; letter-spacing: 0.14em; gap: 4px; }
+  .score-badge-count { min-width: 70px; padding: 6px 10px; }
+  .score-badge-count-icon { width: 20px; height: 14px; }
+  .score-badge-count-value { font-size: 16px; }
+  .score-badge-count-caption { font-size: 7.5px; letter-spacing: 0.1em; }
 }
 .btn { cursor: pointer; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.08); color: #e6e6e6; font-size: 12px; }
 .btn:hover { background: rgba(255,255,255,0.14); }

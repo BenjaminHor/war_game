@@ -22,7 +22,11 @@
           <div class="scoreboard-track">
             <span class="score-badge score-badge-red">
               <span class="score-badge-label">Red</span>
-              <span class="score-badge-count" id="team-count-red" data-count="0">0 players</span>
+              <span class="score-badge-count" id="team-count-red" data-count="0" aria-label="Red team - 0 players" role="status">
+                <span class="score-badge-count-icon" aria-hidden="true"></span>
+                <span class="score-badge-count-value">0</span>
+                <span class="score-badge-count-caption">players</span>
+              </span>
             </span>
             <div class="score" aria-hidden="true">
               <div id="score-red" class="score-bar score-red" style="width: 50%"></div>
@@ -32,7 +36,11 @@
             </div>
             <span class="score-badge score-badge-blue">
               <span class="score-badge-label">Blue</span>
-              <span class="score-badge-count" id="team-count-blue" data-count="0">0 players</span>
+              <span class="score-badge-count" id="team-count-blue" data-count="0" aria-label="Blue team - 0 players" role="status">
+                <span class="score-badge-count-icon" aria-hidden="true"></span>
+                <span class="score-badge-count-value">0</span>
+                <span class="score-badge-count-caption">players</span>
+              </span>
             </span>
           </div>
           <div class="mvp-strip" id="leaders-row">
