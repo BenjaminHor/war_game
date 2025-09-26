@@ -20,14 +20,20 @@
         </div>
         <div class="scoreboard" id="scoreboard" data-leading="tie">
           <div class="scoreboard-track">
-            <span class="score-badge score-badge-red"><span class="score-badge-label">Red</span></span>
+            <span class="score-badge score-badge-red">
+              <span class="score-badge-label">Red</span>
+              <span class="score-badge-count" id="team-count-red" data-count="0">0 players</span>
+            </span>
             <div class="score" aria-hidden="true">
               <div id="score-red" class="score-bar score-red" style="width: 50%"></div>
               <div id="score-blue" class="score-bar score-blue" style="width: 50%"></div>
               <div id="score-delta-red" class="score-delta score-delta-red" hidden></div>
               <div id="score-delta-blue" class="score-delta score-delta-blue" hidden></div>
             </div>
-            <span class="score-badge score-badge-blue"><span class="score-badge-label">Blue</span></span>
+            <span class="score-badge score-badge-blue">
+              <span class="score-badge-label">Blue</span>
+              <span class="score-badge-count" id="team-count-blue" data-count="0">0 players</span>
+            </span>
           </div>
           <div class="mvp-strip" id="leaders-row">
             <div class="mvp-card mvp-red" id="leader-red" data-empty="true">

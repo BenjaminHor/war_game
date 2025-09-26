@@ -35,9 +35,8 @@ GIFT_REWARD_TABLE = [
     (2000, {"ballType": "ultra", "count": 1}),
     (1000, {"ballType": "big", "count": 1}),
     (500, {"ballType": "medium", "count": 10}),
-    (100, {"ballType": "medium", "count": 1}),
+    (100, {"ballType": "medium", "count": 3}),
     (50, {"ballType": "small", "count": 50}),
-    (10, {"ballType": "small", "count": 10}),
     (1, {"ballType": "small", "count": 1}),
 ]
 
@@ -218,7 +217,7 @@ def start_bridge_server(host: str = "127.0.0.1", port: int = 9000) -> None:
 
 
 client: TikTokLiveClient = TikTokLiveClient(
-    unique_id="@juanstreams"
+    unique_id="@thefronk"
 )
 
 
@@ -260,6 +259,17 @@ def _leaderboard_snapshot() -> Dict[str, Optional[Dict[str, Any]]]:
         user, value = max(totals.items(), key=lambda item: item[1])
         snapshot[team] = {"user": user, "value": value}
     return snapshot
+
+
+def _team_roster_counts() -> Dict[str, int]:
+    """Return the current unique user counts per team."""
+
+    counts = {team: 0 for team in KNOWN_TEAMS}
+    for assigned_team in USER_TEAMS.values():
+        team_key = str(assigned_team).lower()
+        if team_key in counts:
+            counts[team_key] += 1
+    return counts
 
 
 @client.on(ConnectEvent)
@@ -336,6 +346,7 @@ async def on_gift(event: GiftEvent) -> None:
         },
         "leaderboard": _leaderboard_snapshot(),
     }
+    payload["roster"] = _team_roster_counts()
 
     payload["reward"] = {
         "tier": reward.get("threshold"),
@@ -435,6 +446,7 @@ async def on_like(event: LikeEvent) -> None:
         },
         "leaderboard": _leaderboard_snapshot(),
     }
+    payload["roster"] = _team_roster_counts()
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
     # client.logger.info(
@@ -478,6 +490,7 @@ async def on_comment(event: CommentEvent) -> None:
         "previousTeam": previous_team,
         "source": "chat",
     }
+    payload["roster"] = _team_roster_counts()
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
     client.logger.info(

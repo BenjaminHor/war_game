@@ -55,9 +55,9 @@ const WIN_BANNER_DURATION_MS = 10000;
 
 // Ball presets (small/medium/big/ultra)
 const BALL_TYPES = {
-  small: { radius: 8, speed: 5.0, bounces: 3, trail: 12, flipSize: 1 },
-  medium: { radius: 12, speed: 5.0, bounces: 2, trail: 18, flipSize: 2 },
-  big: { radius: 20, speed: 5.0, bounces: 1, trail: 22, flipSize: 3 }, // 3x3 footprint (9 tiles)
+  small: { radius: 8, speed: 5.0, bounces: 1, trail: 12, flipSize: 1 },
+  medium: { radius: 12, speed: 5.0, bounces: 1, trail: 18, flipSize: 2 },
+  big: { radius: 20, speed: 2.5, bounces: 1, trail: 22, flipSize: 3 }, // 3x3 footprint (9 tiles)
   ultra: { radius: 26, speed: 2.5, bounces: 1, trail: 22, flipSize: 5 }
 };
 const BALL_SPAWN_DURATION_MS = 500;
@@ -80,6 +80,10 @@ const scoreDeltaBlue = document.getElementById('score-delta-blue');
 const scoreBarRed = document.getElementById('score-red');
 const scoreBarBlue = document.getElementById('score-blue');
 const arenaFrame = document.getElementById('arena-frame');
+const teamCountRed = document.getElementById('team-count-red');
+const teamCountBlue = document.getElementById('team-count-blue');
+const teamRosterDisplays = { red: teamCountRed, blue: teamCountBlue };
+const teamRosterState = { red: 0, blue: 0 };
 
 function installBadgeCleanup(badge, label) {
   if (badge) {
@@ -112,6 +116,40 @@ installBadgeCleanup(scoreBadgeRed, scoreBadgeRedLabel);
 installBadgeCleanup(scoreBadgeBlue, scoreBadgeBlueLabel);
 installDeltaCleanup(scoreDeltaRed);
 installDeltaCleanup(scoreDeltaBlue);
+
+function normalizeRosterCount(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+  return Math.max(0, Math.round(numeric));
+}
+
+function formatRosterCountLabel(count) {
+  const safe = normalizeRosterCount(count);
+  const noun = safe === 1 ? 'player' : 'players';
+  return `${safe} ${noun}`;
+}
+
+function updateTeamCounts(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return;
+  for (const [team, display] of Object.entries(teamRosterDisplays)) {
+    const safeCount = normalizeRosterCount(snapshot[team]);
+    teamRosterState[team] = safeCount;
+    if (display) {
+      display.textContent = formatRosterCountLabel(teamRosterState[team]);
+      display.dataset.count = String(teamRosterState[team]);
+    }
+  }
+  if (scoreboardEl) {
+    const redCount = teamRosterState.red || 0;
+    const blueCount = teamRosterState.blue || 0;
+    let rosterLeader = 'tie';
+    if (redCount > blueCount) rosterLeader = 'red';
+    else if (blueCount > redCount) rosterLeader = 'blue';
+    scoreboardEl.dataset.rosterLeader = rosterLeader;
+  }
+}
+
+updateTeamCounts({ red: 0, blue: 0 });
 
 function pulseScoreBadge(badge, label, change) {
   if (!badge || !label || change === 0) return;
@@ -737,6 +775,7 @@ function handleBridgeMessage(msg) {
   if (!msg || typeof msg !== 'object') return;
   if (msg.type === 'heartbeat') return;
   if (winner || suppressBridgeEvents) return;
+  if (msg.roster) updateTeamCounts(msg.roster);
 
   if (msg.type === 'spawn') {
     const teamName = (msg.team || '').toLowerCase();
@@ -820,6 +859,7 @@ function updateLeaderboard(snapshot) {
 
 function resetLeaderboardDisplay() {
   updateLeaderboard({ red: null, blue: null });
+  updateTeamCounts({ red: 0, blue: 0 });
 }
 
 async function resetBridgeStats() {
@@ -827,6 +867,8 @@ async function resetBridgeStats() {
     await fetch(BRIDGE_RESET_ENDPOINT, { method: 'POST', cache: 'no-store' });
   } catch (err) {
     if (bridgeOnline) console.warn('Failed to reset bridge stats:', err);
+  } finally {
+    updateTeamCounts({ red: 0, blue: 0 });
   }
 }
 
