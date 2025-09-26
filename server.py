@@ -33,10 +33,11 @@ KNOWN_TEAMS = ("red", "blue")
 GIFT_REWARD_TABLE = [
     (5000, {"power": "enemy-wipe", "ballType": "big"}),
     (2000, {"ballType": "big", "count": 6}),
-    (1000, {"ballType": "big", "count": 3}),
-    (500, {"ballType": "big", "count": 1}),
+    (1000, {"ballType": "big", "count": 1}),
+    (500, {"ballType": "medium", "count": 10}),
     (100, {"ballType": "medium", "count": 1}),
-    (50, {"ballType": "small", "count": 5}),
+    (50, {"ballType": "small", "count": 50}),
+    (10, {"ballType": "small", "count": 10}),
     (1, {"ballType": "small", "count": 1}),
 ]
 
