@@ -466,6 +466,18 @@ function spawnBall(team, type = currentBallType) {
   });
 }
 
+function wipeEnemyBalls(team) {
+  const enemyTeam = team === TEAM.RED ? TEAM.BLUE : TEAM.RED;
+  let removed = 0;
+  for (let i = balls.length - 1; i >= 0; i--) {
+    if (balls[i].team === enemyTeam) {
+      balls.splice(i, 1);
+      removed++;
+    }
+  }
+  return removed;
+}
+
 function initGrid(rows, cols) {
   cancelWinResetTimer();
   suppressBridgeEvents = false;
@@ -723,18 +735,29 @@ function handleBridgeMessage(msg) {
   if (msg.type === 'spawn') {
     const teamName = (msg.team || '').toLowerCase();
     const teamKey = teamName === 'blue' ? TEAM.BLUE : TEAM.RED;
-    const ballType = BALL_TYPES[msg.ballType] ? msg.ballType : 'small';
+    const requestedBallType = typeof msg.ballType === 'string' ? msg.ballType : null;
+    const ballType = BALL_TYPES[requestedBallType] ? requestedBallType : 'small';
     const countRaw = Number(msg.count);
-    const count = Number.isFinite(countRaw) && countRaw > 0 ? Math.round(countRaw) : Math.max(1, (msg.count | 0) || 1);
-    for (let i = 0; i < count; i++) {
-      spawnBall(teamKey, ballType);
+    const count = Number.isFinite(countRaw) ? Math.max(0, Math.round(countRaw)) : 0;
+    if (count > 0) {
+      for (let i = 0; i < count; i++) {
+        spawnBall(teamKey, ballType);
+      }
     }
+
+    let powerSummary = '';
+    if (msg.power && msg.power.type === 'enemy-wipe') {
+      const removed = wipeEnemyBalls(teamKey);
+      powerSummary = removed > 0 ? `Wiped ${removed} enemy ball${removed === 1 ? '' : 's'}!` : 'Enemy balls already cleared!';
+    }
+
     const teamTag = formatTeamLabel(teamKey);
     const userDisplayRaw = msg.user != null ? String(msg.user) : '';
     const userDisplay = userDisplayRaw.trim() || 'Someone';
-    const defaultSummary = formatBallSummary(ballType, count);
     const headerLine = `${teamTag} ${userDisplay}`;
+    const defaultSummary = count > 0 ? formatBallSummary(ballType, count) : '';
     let shout = '';
+
     if (msg.like) {
       const likeThresholdRaw = msg.like.threshold;
       const likeThreshold = likeThresholdRaw != null ? Math.max(1, Number(likeThresholdRaw)) : 25;
@@ -742,14 +765,29 @@ function handleBridgeMessage(msg) {
         likeInstructionThreshold = likeThreshold;
         updateInstructions();
       }
+      if (!shout && count > 0) {
+        shout = `${headerLine}\nDropped ${defaultSummary}!`;
+      }
     }
+
     if (msg.gift && msg.gift.name) {
       const giftName = msg.gift.name;
-      shout = `${headerLine}\nSent ${giftName} — dropping ${defaultSummary}!`;
+      if (powerSummary) {
+        shout = `${headerLine}\nSent ${giftName} — ${powerSummary}`;
+      } else if (count > 0) {
+        shout = `${headerLine}\nSent ${giftName} — dropping ${defaultSummary}!`;
+      } else {
+        shout = `${headerLine}\nSent ${giftName}!`;
+      }
     }
+
+    if (!shout && powerSummary) {
+      shout = `${headerLine}\n${powerSummary}`;
+    }
+
     if (shout) {
       setBanner(shout, teamKey);
-      setTimeout(() => { if (!winner && !paused) setBanner(''); }, 1600);
+      setTimeout(() => { if (!winner && !paused) setBanner(''); }, 1800);
     }
     if (msg.leaderboard) updateLeaderboard(msg.leaderboard);
   }

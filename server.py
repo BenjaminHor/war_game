@@ -28,6 +28,18 @@ DEFAULT_GIFT = {
 }
 KNOWN_TEAMS = ("red", "blue")
 
+# Ladder of gift rewards keyed by the single-gift diamond value.
+# Each entry pairs a minimum diamond threshold with the reward payload applied per gift.
+GIFT_REWARD_TABLE = [
+    (5000, {"power": "enemy-wipe", "ballType": "big"}),
+    (2000, {"ballType": "big", "count": 6}),
+    (1000, {"ballType": "big", "count": 3}),
+    (500, {"ballType": "big", "count": 1}),
+    (100, {"ballType": "medium", "count": 1}),
+    (50, {"ballType": "small", "count": 5}),
+    (1, {"ballType": "small", "count": 1}),
+]
+
 # Queue used to hand off events from TikTokLive callbacks to the HTTP bridge.
 EVENT_QUEUE: "queue.Queue[str]" = queue.Queue()
 
@@ -95,14 +107,22 @@ def _team_for_user(user: str) -> str:
     return team
 
 
-def _ball_type_for_diamonds(value: int, fallback: str = "small") -> str:
-    if value >= 499:
-        return "big"
-    if value >= 99:
-        return "medium"
-    if value >= 1:
-        return "small"
-    return fallback
+def _reward_for_gift(diamonds: int, fallback_ball: str) -> Dict[str, Any]:
+    """Determine the per-gift reward configuration for a given diamond value."""
+
+    for threshold, reward in GIFT_REWARD_TABLE:
+        if diamonds >= threshold:
+            payload = dict(reward)
+            payload.setdefault("ballType", fallback_ball)
+            payload["threshold"] = threshold
+            return payload
+
+    # Free gifts or 0-diamond fallbacks: behave like a single small ball.
+    return {
+        "ballType": fallback_ball,
+        "count": 1,
+        "threshold": 0,
+    }
 
 # --- Lightweight long-poll bridge for the browser ------------------------------
 
@@ -197,7 +217,7 @@ def start_bridge_server(host: str = "127.0.0.1", port: int = 9000) -> None:
 
 
 client: TikTokLiveClient = TikTokLiveClient(
-    unique_id="@thejustalex"
+    unique_id="@juanstreams"
 )
 
 
@@ -249,15 +269,6 @@ async def on_connect(event: ConnectEvent) -> None:
 @client.on(GiftEvent)
 async def on_gift(event: GiftEvent) -> None:
     global TOTAL_DIAMONDS
-    # client.logger.info(
-    #     "Gift received: id=%s name=%s streakable=%s streaking=%s repeat=%s user=%s",
-    #     getattr(event.gift, "gift_id", "?"),
-    #     event.gift.name,
-    #     event.gift.streakable,
-    #     event.streaking,
-    #     event.repeat_count,
-    #     event.user.unique_id,
-    # )
     raw_count = max(1, event.repeat_count)
 
     gift = event.gift
@@ -303,14 +314,18 @@ async def on_gift(event: GiftEvent) -> None:
     running_total = TOTAL_DIAMONDS
 
     base_ball_type = str(DEFAULT_GIFT.get("ballType", "small"))
-    ball_type = _ball_type_for_diamonds(gift_diamonds, base_ball_type)
+    reward = _reward_for_gift(gift_diamonds, base_ball_type)
+    per_gift_count = int(reward.get("count", 0) or 0)
+    total_balls = per_gift_count * spawn_count
+    ball_type = str(reward.get("ballType", base_ball_type))
+    power = reward.get("power")
 
     gift_name = getattr(event.gift, "name", "") or ""
     payload = {
         "type": "spawn",
         "team": team_name,
         "ballType": ball_type,
-        "count": spawn_count,
+        "count": total_balls,
         "rawRepeatCount": raw_count,
         "user": user_label,
         "gift": {
@@ -320,6 +335,19 @@ async def on_gift(event: GiftEvent) -> None:
         },
         "leaderboard": _leaderboard_snapshot(),
     }
+
+    payload["reward"] = {
+        "tier": reward.get("threshold"),
+        "perGiftCount": per_gift_count,
+        "power": power,
+    }
+
+    if power:
+        payload["power"] = {
+            "type": power,
+            "triggerCount": spawn_count,
+            "tier": reward.get("threshold"),
+        }
 
     EVENT_QUEUE.put_nowait(json.dumps(payload))
     client.logger.info(
@@ -331,7 +359,7 @@ async def on_gift(event: GiftEvent) -> None:
         ball_type,
         diamond_value,
         running_total,
-        running_total / 70,
+        running_total * 0.0065,
     )
 
 
