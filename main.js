@@ -1,7 +1,7 @@
 // Configuration
 const CELL_SIZE = 40; // pixels per grid cell; canvas grows as rows/cols increase
-let GRID_COLS = 20;
-let GRID_ROWS = 16;
+let GRID_COLS = 22;
+let GRID_ROWS = 18;
 let CANVAS_WIDTH = GRID_COLS * CELL_SIZE;
 let CANVAS_HEIGHT = GRID_ROWS * CELL_SIZE;
 

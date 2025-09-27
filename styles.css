@@ -122,16 +122,16 @@ canvas {
 }
 .scoreboard {
   width: 100%;
-  max-width: 960px;
+  max-width: 860px;
   background: radial-gradient(circle at 18% 12%, rgba(60,64,110,0.75), transparent 70%),
               radial-gradient(circle at 82% 18%, rgba(44,80,130,0.65), transparent 75%),
               linear-gradient(170deg, rgba(16,20,40,0.92), rgba(9,12,26,0.9));
-  border-radius: 24px;
-  padding: 28px clamp(20px, 4vw, 38px);
-  box-shadow: 0 30px 64px rgba(6, 9, 20, 0.78), inset 0 0 0 1px rgba(255,255,255,0.08);
+  border-radius: 22px;
+  padding: 22px clamp(18px, 3.2vw, 32px);
+  box-shadow: 0 26px 58px rgba(6, 9, 20, 0.74), inset 0 0 0 1px rgba(255,255,255,0.08);
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   pointer-events: none;
   position: relative;
   overflow: hidden;
@@ -169,7 +169,7 @@ canvas {
 .scoreboard-track {
   display: grid;
   grid-template-columns: auto 1fr auto;
-  gap: clamp(18px, 2.2vw, 28px);
+  gap: clamp(14px, 2vw, 22px);
   align-items: center;
   position: relative;
 }
@@ -177,9 +177,9 @@ canvas {
   content: '';
   position: absolute;
   left: 50%;
-  top: -18px;
+  top: -14px;
   transform: translateX(-50%);
-  width: clamp(120px, 28vw, 320px);
+  width: clamp(110px, 24vw, 280px);
   height: 3px;
   border-radius: 999px;
   background: linear-gradient(90deg, rgba(120,180,255,0.35), rgba(255,120,160,0.35));
@@ -191,7 +191,7 @@ canvas {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: nowrap;
   white-space: nowrap;
   text-align: center;
@@ -199,11 +199,11 @@ canvas {
   letter-spacing: 0.24em;
   text-transform: uppercase;
   font-weight: 720;
-  padding: 12px 22px 16px;
-  border-radius: 24px;
+  padding: 10px 20px 14px;
+  border-radius: 22px;
   border: 1px solid rgba(255,255,255,0.12);
   background: rgba(255,255,255,0.08);
-  opacity: 0.88;
+  opacity: 0.85;
   --badge-translate-y: 0px;
   --badge-scale: 1;
   --badge-tilt: 0deg;
@@ -224,10 +224,10 @@ canvas {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-width: 102px;
-  padding: 12px 16px 14px;
-  border-radius: 18px;
+  gap: 5px;
+  min-width: 92px;
+  padding: 10px 14px 12px;
+  border-radius: 16px;
   border: 1px solid rgba(255,255,255,0.12);
   background: rgba(14,18,36,0.7);
   color: rgba(255,255,255,0.94);
@@ -240,8 +240,8 @@ canvas {
 
 .score-badge-count-icon {
   position: relative;
-  width: 28px;
-  height: 20px;
+  width: 24px;
+  height: 18px;
 }
 .score-badge-count-icon::before,
 .score-badge-count-icon::after {
@@ -253,29 +253,29 @@ canvas {
   transition: background 0.25s ease;
 }
 .score-badge-count-icon::before {
-  width: 16px;
-  height: 16px;
-  left: 6px;
+  width: 14px;
+  height: 14px;
+  left: 5px;
   top: 0;
 }
 .score-badge-count-icon::after {
-  width: 20px;
-  height: 20px;
-  left: 4px;
-  top: 6px;
+  width: 18px;
+  height: 18px;
+  left: 3px;
+  top: 5px;
   background: rgba(255,255,255,0.45);
 }
 
 .score-badge-count-value {
-  font-size: 24px;
-  font-weight: 800;
+  font-size: 20px;
+  font-weight: 780;
   letter-spacing: 0.04em;
   color: #ffffff;
   transition: transform 0.22s ease, text-shadow 0.22s ease;
 }
 
 .score-badge-count-caption {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 640;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -743,7 +743,7 @@ canvas {
 @media (max-height: 760px) {
   .main-stack { width: clamp(320px, 92vw, 700px); }
   .scoreboard { padding: clamp(18px, 4vw, 26px) clamp(16px, 5vw, 28px); gap: clamp(16px, 3vw, 22px); }
-  .scoreboard-track::before { width: clamp(110px, 30vw, 240px); top: -14px; }
+  .scoreboard-track::before { width: clamp(100px, 26vw, 220px); top: -12px; }
   .score-badge { padding: 8px 16px 10px; letter-spacing: 0.18em; gap: 5px; }
   .score-badge-count { min-width: 78px; padding: 8px 12px; }
   .score-badge-count-icon { width: 22px; height: 16px; }
